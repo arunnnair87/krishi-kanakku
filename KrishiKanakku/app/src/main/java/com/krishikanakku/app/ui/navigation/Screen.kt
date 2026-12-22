@@ -17,6 +17,7 @@ sealed class Screen(val route: String, val titleMl: String, val icon: ImageVecto
     data object Rubber : Screen("rubber", "റബ്ബർ")
     data object Pepper : Screen("pepper", "കുരുമുളക്")
     data object Coffee : Screen("coffee", "കാപ്പി")
+    data object Monthly : Screen("monthly", "മാസക്കണക്ക്")
 
     companion object {
         val bottomNavItems = listOf(Home, History, Reports, Settings)

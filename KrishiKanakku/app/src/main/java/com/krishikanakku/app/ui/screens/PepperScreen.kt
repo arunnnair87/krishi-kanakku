@@ -1,5 +1,7 @@
 package com.krishikanakku.app.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,12 +10,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -25,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -34,9 +40,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.krishikanakku.app.data.entity.PepperEntry
+import com.krishikanakku.app.ui.components.AttachmentPickerRow
+import com.krishikanakku.app.ui.components.AttachmentViewerDialog
 import com.krishikanakku.app.ui.components.DateFilterRow
 import com.krishikanakku.app.ui.components.DatePickerField
 import com.krishikanakku.app.ui.components.DeleteConfirmationDialog
@@ -45,6 +54,7 @@ import com.krishikanakku.app.ui.components.LoadingState
 import com.krishikanakku.app.ui.components.NumericTextField
 import com.krishikanakku.app.ui.components.RecordActionRow
 import com.krishikanakku.app.ui.components.TotalsSummaryBanner
+import com.krishikanakku.app.util.AttachmentUtils
 import com.krishikanakku.app.util.FormatUtils
 import com.krishikanakku.app.viewmodel.PepperViewModel
 
@@ -56,7 +66,18 @@ fun PepperScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val form = state.form
+    val context = LocalContext.current
     var entryToDelete by remember { mutableStateOf<PepperEntry?>(null) }
+    var viewingFilePath by remember { mutableStateOf<String?>(null) }
+
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let {
+            val savedPath = AttachmentUtils.copyUriToInternalStorage(context, it)
+            if (savedPath != null) viewModel.onAttachmentChange(savedPath)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -105,55 +126,33 @@ fun PepperScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NumericTextField(
-                                value = form.freshWeight,
-                                onValueChange = viewModel::onFreshWeightChange,
-                                label = "പച്ച തൂക്കം (കിലോ)",
-                                modifier = Modifier.weight(1f)
-                            )
-                            NumericTextField(
-                                value = form.dryWeight,
-                                onValueChange = viewModel::onDryWeightChange,
-                                label = "ഉണക്കിയ തൂക്കം (കിലോ)",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
+                        NumericTextField(
+                            value = form.freshWeight,
+                            onValueChange = viewModel::onFreshWeightChange,
+                            label = "പച്ച കുരുമുളക് തൂക്കം (കിലോ)",
+                            supportingText = "ആദ്യം പറിച്ച പച്ച തൂക്കം"
+                        )
 
                         NumericTextField(
-                            value = if (form.calculatedTotalWeight > 0) FormatUtils.formatIndianNumber(form.calculatedTotalWeight) else "",
-                            onValueChange = {},
-                            label = "മൊത്തം തൂക്കം (കിലോ)",
-                            readOnly = true
+                            value = form.dryWeight,
+                            onValueChange = viewModel::onDryWeightChange,
+                            label = "ഉണങ്ങിയതിനു ശേഷമുള്ള തൂക്കം (കിലോ)",
+                            supportingText = "അതേ കുരുമുളക് ഉണങ്ങിയപ്പോൾ കിട്ടിയ തൂക്കം"
                         )
 
                         NumericTextField(
                             value = form.rate,
                             onValueChange = viewModel::onRateChange,
-                            label = "കിലോയ്ക്കുള്ള നിരക്ക് (₹)"
+                            label = "ഒരു കിലോയ്ക്കുള്ള നിരക്ക് (₹)",
+                            supportingText = "ഉണക്ക കുരുമുളകിന്റെ നിരക്ക്"
                         )
 
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("മൊത്തം തുക", style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    text = form.calculatedAmount?.let { FormatUtils.formatIndianCurrency(it) } ?: "—",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                        }
+                        NumericTextField(
+                            value = form.amount,
+                            onValueChange = viewModel::onAmountChange,
+                            label = "മൊത്തം തുക (₹)",
+                            supportingText = "നേരിട്ട് തുക നൽകാം"
+                        )
 
                         OutlinedTextField(
                             value = form.notes,
@@ -162,6 +161,13 @@ fun PepperScreen(
                             minLines = 2,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
+                        )
+
+                        AttachmentPickerRow(
+                            attachmentPath = form.attachmentPath,
+                            onPickFile = { filePickerLauncher.launch(arrayOf("image/*", "application/pdf", "*/*")) },
+                            onRemove = { viewModel.onAttachmentChange(null) },
+                            onView = { viewingFilePath = it }
                         )
 
                         form.errorMessage?.let {
@@ -219,9 +225,11 @@ fun PepperScreen(
                         plotName = entry.plotName,
                         freshWeight = entry.freshWeight,
                         dryWeight = entry.dryWeight,
-                        totalWeight = entry.totalWeight,
+                        rate = entry.rate,
                         amount = entry.amount,
                         notes = entry.notes,
+                        attachmentPath = entry.attachmentPath,
+                        onViewAttachment = { viewingFilePath = it },
                         onEdit = { viewModel.startEditing(entry) },
                         onDelete = { entryToDelete = entry }
                     )
@@ -241,6 +249,10 @@ fun PepperScreen(
             onDismiss = { entryToDelete = null }
         )
     }
+
+    viewingFilePath?.let { path ->
+        AttachmentViewerDialog(filePath = path, onDismiss = { viewingFilePath = null })
+    }
 }
 
 @Composable
@@ -249,9 +261,11 @@ fun SimpleCropEntryCard(
     plotName: String,
     freshWeight: Double,
     dryWeight: Double,
-    totalWeight: Double,
+    rate: Double?,
     amount: Double?,
     notes: String,
+    attachmentPath: String? = null,
+    onViewAttachment: (String) -> Unit = {},
     onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -261,7 +275,7 @@ fun SimpleCropEntryCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -275,23 +289,32 @@ fun SimpleCropEntryCard(
                 }
                 RecordActionRow(onEdit = onEdit, onDelete = onDelete)
             }
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = "പച്ച: ${FormatUtils.formatIndianNumber(freshWeight)} kg | ഉണങ്ങിയത്: ${FormatUtils.formatIndianNumber(dryWeight)} kg | ആകെ: ${FormatUtils.formatIndianNumber(totalWeight)} kg",
-                style = MaterialTheme.typography.bodyMedium
-            )
+            if (freshWeight > 0.0) {
+                Text("പച്ച തൂക്കം: ${FormatUtils.formatIndianNumber(freshWeight)} kg", style = MaterialTheme.typography.bodyMedium)
+            }
+            if (dryWeight > 0.0) {
+                Text("ഉണങ്ങിയ തൂക്കം: ${FormatUtils.formatIndianNumber(dryWeight)} kg", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+            }
+            rate?.let {
+                Text("കിലോ നിരക്ക്: ${FormatUtils.formatIndianCurrency(it)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             amount?.let { amt ->
-                Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "തുക: ${FormatUtils.formatIndianCurrency(amt)}",
+                    text = "മൊത്തം തുക: ${FormatUtils.formatIndianCurrency(amt)}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
             }
             if (notes.isNotBlank()) {
-                Spacer(Modifier.height(4.dp))
                 Text(notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (!attachmentPath.isNullOrBlank()) {
+                TextButton(onClick = { onViewAttachment(attachmentPath) }) {
+                    Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("ഫയൽ കാണുക")
+                }
             }
         }
     }

@@ -14,21 +14,24 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.util.Locale
+import kotlin.math.roundToInt
 
 data class RubberFormState(
     val editingId: Long? = null,
     val editingCreatedAt: Long? = null,
+    val customerName: String = "",
     val date: Long = System.currentTimeMillis(),
-    val plotName: String = "",
-    val tappingDays: String = "1",
-    val latexVolume: String = "",
+    val grossWeight: String = "",
+    val tareWeight: String = "",
     val drcPercent: String = "",
-    val scrapWeight: String = "",
-    val dryRubberWeight: String = "",
-    val isDryRubberManuallyEdited: Boolean = false,
     val rate: String = "",
     val notes: String = "",
-    val calculatedAmount: Double? = null,
+    val attachmentPath: String? = null,
+    // Live calculated values
+    val latexWeight: Double = 0.0,
+    val dryWeight: Double = 0.0,
+    val totalAmount: Double = 0.0,
     val errorMessage: String? = null,
     val successMessage: String? = null
 )
@@ -60,14 +63,15 @@ class RubberViewModel(
 
     private fun loadDefaultRate() {
         viewModelScope.launch {
-            val settings = settingsDataStore.settingsFlow.first()
-            if (settings.defaultRubberRate > 0.0 && _uiState.value.form.rate.isBlank()) {
+            val defaultRate = settingsDataStore.settingsFlow.first().defaultRubberRate
+            if (defaultRate > 0.0 && _uiState.value.form.rate.isBlank()) {
                 _uiState.update { state ->
-                    state.copy(
-                        form = state.form.copy(
-                            rate = FormatUtils.formatIndianNumber(settings.defaultRubberRate, 2).replace(",", "")
-                        )
-                    )
+                    val rateStr = if (defaultRate % 1.0 == 0.0) {
+                        defaultRate.toInt().toString()
+                    } else {
+                        String.format(Locale.US, "%.2f", defaultRate)
+                    }
+                    state.copy(form = recalculate(state.form.copy(rate = rateStr)))
                 }
             }
         }
@@ -86,8 +90,7 @@ class RubberViewModel(
                 }
                 .collect { entries ->
                     _uiState.update { state ->
-                        val updated = state.copy(isLoading = false, loadError = null, allEntries = entries)
-                        applyFilters(updated)
+                        applyFilters(state.copy(isLoading = false, loadError = null, allEntries = entries))
                     }
                 }
         }
@@ -105,101 +108,90 @@ class RubberViewModel(
         }
         val totals = CropTotals(
             count = filtered.size,
-            totalWeight = filtered.sumOf { it.totalWeight },
+            totalWeight = filtered.sumOf { it.dryRubberWeight },
             totalAmount = filtered.sumOf { it.amount ?: 0.0 }
         )
         return state.copy(filteredEntries = filtered, totals = totals)
     }
 
-    private fun recalculate(form: RubberFormState, forceAutoDryRubber: Boolean = false): RubberFormState {
-        val latex = FormatUtils.parseDoubleOrNull(form.latexVolume) ?: 0.0
+    private fun recalculate(form: RubberFormState): RubberFormState {
+        val gross = FormatUtils.parseDoubleOrNull(form.grossWeight) ?: 0.0
+        val tare = FormatUtils.parseDoubleOrNull(form.tareWeight) ?: 0.0
         val drc = FormatUtils.parseDoubleOrNull(form.drcPercent) ?: 0.0
-        val scrap = FormatUtils.parseDoubleOrNull(form.scrapWeight) ?: 0.0
-        val rate = FormatUtils.parseDoubleOrNull(form.rate)
+        val rate = FormatUtils.parseDoubleOrNull(form.rate) ?: 0.0
 
-        val dryRubberText = if (forceAutoDryRubber || !form.isDryRubberManuallyEdited) {
-            if (latex > 0.0 && drc > 0.0) {
-                val computedDry = latex * drc / 100.0
-                String.format(java.util.Locale.US, "%.2f", computedDry)
-            } else {
-                ""
-            }
-        } else {
-            form.dryRubberWeight
-        }
-
-        val dryRubberVal = FormatUtils.parseDoubleOrNull(dryRubberText) ?: 0.0
-        val totalWeight = dryRubberVal + scrap
-        val amount = if (rate != null && rate >= 0.0 && totalWeight > 0.0) {
-            totalWeight * rate
-        } else {
-            null
-        }
+        val latex = (gross - tare).coerceAtLeast(0.0)
+        // Round Dry Weight to 1 decimal place: e.g. (209 * 29) / 100 = 60.61 -> 60.6
+        val dryRaw = (latex * drc) / 100.0
+        val dryRounded = (dryRaw * 10.0).roundToInt() / 10.0
+        val amount = dryRounded * rate
 
         return form.copy(
-            dryRubberWeight = dryRubberText,
-            calculatedAmount = amount,
+            latexWeight = latex,
+            dryWeight = dryRounded,
+            totalAmount = amount,
             errorMessage = null,
             successMessage = null
         )
     }
 
-    fun onDateChange(date: Long) = _uiState.update { it.copy(form = it.form.copy(date = date, errorMessage = null)) }
-    fun onPlotNameChange(value: String) = _uiState.update { it.copy(form = it.form.copy(plotName = value, errorMessage = null)) }
-    fun onTappingDaysChange(value: String) = _uiState.update {
-        it.copy(form = it.form.copy(tappingDays = FormatUtils.sanitizeIntInput(value), errorMessage = null))
+    fun onCustomerNameChange(value: String) = _uiState.update {
+        it.copy(form = it.form.copy(customerName = value, errorMessage = null, successMessage = null))
     }
-    fun onLatexChange(value: String) = _uiState.update { state ->
-        val updated = state.form.copy(
-            latexVolume = FormatUtils.sanitizeDecimalInput(value),
-            isDryRubberManuallyEdited = false
-        )
-        state.copy(form = recalculate(updated, forceAutoDryRubber = true))
-    }
-    fun onDrcChange(value: String) = _uiState.update { state ->
-        val updated = state.form.copy(
-            drcPercent = FormatUtils.sanitizeDecimalInput(value),
-            isDryRubberManuallyEdited = false
-        )
-        state.copy(form = recalculate(updated, forceAutoDryRubber = true))
-    }
-    fun onScrapChange(value: String) = _uiState.update { state ->
-        val updated = state.form.copy(scrapWeight = FormatUtils.sanitizeDecimalInput(value))
-        state.copy(form = recalculate(updated))
-    }
-    fun onDryRubberManualChange(value: String) = _uiState.update { state ->
-        val updated = state.form.copy(
-            dryRubberWeight = FormatUtils.sanitizeDecimalInput(value),
-            isDryRubberManuallyEdited = true
-        )
-        state.copy(form = recalculate(updated))
-    }
-    fun onRateChange(value: String) = _uiState.update { state ->
-        val updated = state.form.copy(rate = FormatUtils.sanitizeDecimalInput(value))
-        state.copy(form = recalculate(updated))
-    }
-    fun onNotesChange(value: String) = _uiState.update { it.copy(form = it.form.copy(notes = value)) }
 
-    fun onSearchQueryChange(query: String) = _uiState.update { applyFilters(it.copy(searchQuery = query)) }
+    fun onDateChange(date: Long) = _uiState.update {
+        it.copy(form = it.form.copy(date = date, errorMessage = null, successMessage = null))
+    }
+
+    fun onGrossWeightChange(value: String) = _uiState.update {
+        it.copy(form = recalculate(it.form.copy(grossWeight = FormatUtils.sanitizeDecimalInput(value))))
+    }
+
+    fun onTareWeightChange(value: String) = _uiState.update {
+        it.copy(form = recalculate(it.form.copy(tareWeight = FormatUtils.sanitizeDecimalInput(value))))
+    }
+
+    fun onDrcChange(value: String) = _uiState.update {
+        it.copy(form = recalculate(it.form.copy(drcPercent = FormatUtils.sanitizeDecimalInput(value))))
+    }
+
+    fun onRateChange(value: String) = _uiState.update {
+        it.copy(form = recalculate(it.form.copy(rate = FormatUtils.sanitizeDecimalInput(value))))
+    }
+
+    fun onAttachmentChange(path: String?) = _uiState.update { it.copy(form = it.form.copy(attachmentPath = path)) }
+
+    fun onNotesChange(value: String) = _uiState.update {
+        it.copy(form = it.form.copy(notes = value))
+    }
+
+    fun onSearchQueryChange(query: String) = _uiState.update {
+        applyFilters(it.copy(searchQuery = query))
+    }
+
     fun onDateFilterChange(start: Long?, end: Long?) = _uiState.update {
         applyFilters(it.copy(filterStartDate = start, filterEndDate = end))
     }
 
     fun startEditing(entry: RubberEntry) {
-        val form = RubberFormState(
-            editingId = entry.id,
-            editingCreatedAt = entry.createdAt,
-            date = entry.date,
-            plotName = entry.plotName,
-            tappingDays = entry.tappingDays.toString(),
-            latexVolume = if (entry.latexVolume > 0) entry.latexVolume.toString() else "",
-            drcPercent = if (entry.drcPercent > 0) entry.drcPercent.toString() else "",
-            scrapWeight = if (entry.scrapWeight > 0) entry.scrapWeight.toString() else "",
-            dryRubberWeight = if (entry.dryRubberWeight > 0) entry.dryRubberWeight.toString() else "",
-            isDryRubberManuallyEdited = true,
-            rate = entry.rate?.toString() ?: "",
-            notes = entry.notes,
-            calculatedAmount = entry.amount
+        val grossStr = if (entry.grossWeight > 0) FormatUtils.formatCleanNumber(entry.grossWeight).replace(",", "") else ""
+        val tareStr = if (entry.tareWeight > 0) FormatUtils.formatCleanNumber(entry.tareWeight).replace(",", "") else ""
+        val drcStr = if (entry.drcPercent > 0) FormatUtils.formatCleanNumber(entry.drcPercent).replace(",", "") else ""
+        val rateStr = entry.rate?.let { FormatUtils.formatCleanNumber(it, 2).replace(",", "") } ?: ""
+
+        val form = recalculate(
+            RubberFormState(
+                editingId = entry.id,
+                editingCreatedAt = entry.createdAt,
+                customerName = entry.plotName,
+                date = entry.date,
+                grossWeight = grossStr,
+                tareWeight = tareStr,
+                drcPercent = drcStr,
+                rate = rateStr,
+                notes = entry.notes,
+                attachmentPath = entry.attachmentPath
+            )
         )
         _uiState.update { it.copy(form = form) }
     }
@@ -207,34 +199,38 @@ class RubberViewModel(
     fun clearForm() {
         viewModelScope.launch {
             val defaultRate = settingsDataStore.settingsFlow.first().defaultRubberRate
-            val rateStr = if (defaultRate > 0.0) String.format(java.util.Locale.US, "%.2f", defaultRate) else ""
+            val rateStr = if (defaultRate > 0.0) {
+                FormatUtils.formatCleanNumber(defaultRate, 2).replace(",", "")
+            } else ""
             _uiState.update { it.copy(form = RubberFormState(rate = rateStr)) }
         }
     }
 
-    fun dismissMessages() = _uiState.update { it.copy(form = it.form.copy(errorMessage = null, successMessage = null)) }
-
     fun saveEntry() {
         val form = _uiState.value.form
-        val latex = FormatUtils.parseDoubleOrNull(form.latexVolume) ?: 0.0
+        val gross = FormatUtils.parseDoubleOrNull(form.grossWeight) ?: 0.0
+        val tare = FormatUtils.parseDoubleOrNull(form.tareWeight) ?: 0.0
         val drc = FormatUtils.parseDoubleOrNull(form.drcPercent) ?: 0.0
-        val scrap = FormatUtils.parseDoubleOrNull(form.scrapWeight) ?: 0.0
-        val dryRubber = FormatUtils.parseDoubleOrNull(form.dryRubberWeight) ?: 0.0
-        val tappingDays = form.tappingDays.toIntOrNull() ?: 1
         val rate = FormatUtils.parseDoubleOrNull(form.rate)
 
-        // Validation
+        if (form.customerName.isBlank()) {
+            setError("ദയവായി പേര് / കസ്റ്റമർ പേര് നൽകുക.")
+            return
+        }
         if (form.date <= 0L) {
             setError("ദയവായി ശരിയായ തീയതി തിരഞ്ഞെടുക്കുക.")
             return
         }
-        if (form.drcPercent.isNotBlank() && (drc < 0.0 || drc > 100.0)) {
-            setError("DRC ശതമാനം 0 മുതൽ 100 വരെ മാത്രമേ പാടുള്ളൂ.")
+        if (gross <= 0.0) {
+            setError("ഗ്രോസ് തൂക്കം പൂജ്യത്തിൽ കൂടുതലായിരിക്കണം.")
             return
         }
-        val totalWeight = dryRubber + scrap
-        if (totalWeight <= 0.0) {
-            setError("ഡ്രൈ റബ്ബർ അല്ലെങ്കിൽ സ്ക്രാപ്പ് തൂക്കം പൂജ്യത്തിൽ കൂടുതലായിരിക്കണം.")
+        if (tare < 0.0 || tare >= gross) {
+            setError("ടയർ (പാത്ര) തൂക്കം ഗ്രോസ് തൂക്കത്തിൽ കുറവായിരിക്കണം.")
+            return
+        }
+        if (drc <= 0.0 || drc > 100.0) {
+            setError("DRC ശതമാനം 0-ൽ കൂടുതൽ 100 വരെ മാത്രം നൽകുക.")
             return
         }
         if (rate != null && rate < 0.0) {
@@ -242,26 +238,32 @@ class RubberViewModel(
             return
         }
 
-        val amount = if (rate != null) totalWeight * rate else null
+        val latex = gross - tare
+        val dryRounded = ((latex * drc) / 100.0 * 10.0).roundToInt() / 10.0
+        val amount = rate?.let { dryRounded * it }
         val now = System.currentTimeMillis()
+
         val entry = RubberEntry(
             id = form.editingId ?: 0L,
             cropType = "RUBBER",
             date = form.date,
-            plotName = form.plotName.trim(),
+            plotName = form.customerName.trim(),
             freshWeight = latex,
-            dryWeight = dryRubber,
-            totalWeight = totalWeight,
+            dryWeight = dryRounded,
+            totalWeight = dryRounded,
             rate = rate,
             amount = amount,
             notes = form.notes.trim(),
             createdAt = form.editingCreatedAt ?: now,
             updatedAt = now,
+            grossWeight = gross,
+            tareWeight = tare,
             latexVolume = latex,
             drcPercent = drc,
-            scrapWeight = scrap,
-            dryRubberWeight = dryRubber,
-            tappingDays = tappingDays.coerceAtLeast(1)
+            scrapWeight = 0.0,
+            dryRubberWeight = dryRounded,
+            tappingDays = 1,
+            attachmentPath = form.attachmentPath
         )
 
         viewModelScope.launch {
@@ -272,12 +274,14 @@ class RubberViewModel(
                     repository.insertRubber(entry)
                 }
                 val defaultRate = settingsDataStore.settingsFlow.first().defaultRubberRate
-                val rateStr = if (defaultRate > 0.0) String.format(java.util.Locale.US, "%.2f", defaultRate) else ""
+                val rateStr = if (defaultRate > 0.0) {
+                    FormatUtils.formatCleanNumber(defaultRate, 2).replace(",", "")
+                } else ""
                 _uiState.update {
                     it.copy(
                         form = RubberFormState(
                             rate = rateStr,
-                            successMessage = if (form.editingId != null) "രേഖ വിജയകരമായി അപ്ഡേറ്റ് ചെയ്തു" else "രേഖ വിജയകരമായി സേവ് ചെയ്തു"
+                            successMessage = if (form.editingId != null) "രസീത് അപ്ഡേറ്റ് ചെയ്തു" else "രസീത് വിജയകരമായി സേവ് ചെയ്തു"
                         )
                     )
                 }
@@ -291,9 +295,7 @@ class RubberViewModel(
         viewModelScope.launch {
             try {
                 repository.deleteRubber(entry)
-                if (_uiState.value.form.editingId == entry.id) {
-                    clearForm()
-                }
+                if (_uiState.value.form.editingId == entry.id) clearForm()
             } catch (e: Exception) {
                 setError("ഡിലീറ്റ് ചെയ്യുന്നതിൽ പിശക്: ${e.localizedMessage ?: ""}")
             }

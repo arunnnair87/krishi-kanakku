@@ -19,6 +19,7 @@ class KrishiViewModelFactory(
             modelClass.isAssignableFrom(HistoryViewModel::class.java) -> HistoryViewModel(repository) as T
             modelClass.isAssignableFrom(ReportsViewModel::class.java) -> ReportsViewModel(repository) as T
             modelClass.isAssignableFrom(SettingsViewModel::class.java) -> SettingsViewModel(repository, settingsDataStore) as T
+            modelClass.isAssignableFrom(MonthlyViewModel::class.java) -> MonthlyViewModel(repository) as T
             else -> throw IllegalArgumentException("Unknown ViewModel class: ${modelClass.name}")
         }
     }

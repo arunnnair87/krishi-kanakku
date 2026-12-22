@@ -18,6 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.AttachFile
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.material.icons.rounded.Coffee
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -377,4 +380,115 @@ fun DateFilterRow(
             }
         }
     }
+}
+
+@Composable
+fun AttachmentPickerRow(
+    attachmentPath: String?,
+    onPickFile: () -> Unit,
+    onRemove: () -> Unit,
+    onView: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+    ) {
+        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (attachmentPath.isNullOrBlank()) "ഫോട്ടോ / ഫയൽ അറ്റാച്ച് ചെയ്യാം" else "ഫയൽ അറ്റാച്ച് ചെയ്തിട്ടുണ്ട്",
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onPickFile) {
+                    Icon(
+                        imageVector = androidx.compose.material.icons.Icons.Rounded.AttachFile,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    Text(if (attachmentPath.isNullOrBlank()) "തിരഞ്ഞെടുക്കുക" else "മാറ്റുക")
+                }
+            }
+            if (!attachmentPath.isNullOrBlank()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    TextButton(onClick = { onView(attachmentPath) }) {
+                        Icon(
+                            imageVector = androidx.compose.material.icons.Icons.Rounded.Visibility,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("ഫയൽ കാണുക")
+                    }
+                    TextButton(onClick = onRemove) {
+                        Text("ഒഴിവാക്കുക", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun AttachmentViewerDialog(
+    filePath: String,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val isImage = com.krishikanakku.app.util.AttachmentUtils.isImageFile(filePath)
+    val bitmap = androidx.compose.runtime.remember(filePath) {
+        if (isImage) {
+            try {
+                android.graphics.BitmapFactory.decodeFile(filePath)
+            } catch (_: Exception) {
+                null
+            }
+        } else null
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("അറ്റാച്ച് ചെയ്ത ഫയൽ", style = MaterialTheme.typography.titleLarge) },
+        text = {
+            if (bitmap != null) {
+                androidx.compose.foundation.Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = "Attached Photo",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(340.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                )
+            } else {
+                Text(
+                    text = "ഫയൽ: ${java.io.File(filePath).name}\nപുറത്തുള്ള ആപ്പിൽ തുറക്കാൻ താഴെ ക്ലിക്ക് ചെയ്യുക.",
+                    style = MaterialTheme.typography.bodyLarge
+                )
+            }
+        },
+        confirmButton = {
+            Button(onClick = {
+                com.krishikanakku.app.util.AttachmentUtils.openAttachmentExternally(context, filePath)
+            }) {
+                Text("മറ്റൊരു ആപ്പിൽ തുറക്കുക")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("അടയ്ക്കുക")
+            }
+        }
+    )
 }

@@ -1,5 +1,7 @@
 package com.krishikanakku.app.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,11 +34,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.krishikanakku.app.data.entity.CoffeeEntry
+import com.krishikanakku.app.ui.components.AttachmentPickerRow
+import com.krishikanakku.app.ui.components.AttachmentViewerDialog
 import com.krishikanakku.app.ui.components.DateFilterRow
 import com.krishikanakku.app.ui.components.DatePickerField
 import com.krishikanakku.app.ui.components.DeleteConfirmationDialog
@@ -44,7 +48,7 @@ import com.krishikanakku.app.ui.components.EmptyRecordsState
 import com.krishikanakku.app.ui.components.LoadingState
 import com.krishikanakku.app.ui.components.NumericTextField
 import com.krishikanakku.app.ui.components.TotalsSummaryBanner
-import com.krishikanakku.app.util.FormatUtils
+import com.krishikanakku.app.util.AttachmentUtils
 import com.krishikanakku.app.viewmodel.CoffeeViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,7 +59,18 @@ fun CoffeeScreen(
 ) {
     val state by viewModel.uiState.collectAsState()
     val form = state.form
+    val context = LocalContext.current
     var entryToDelete by remember { mutableStateOf<CoffeeEntry?>(null) }
+    var viewingFilePath by remember { mutableStateOf<String?>(null) }
+
+    val filePickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        uri?.let {
+            val savedPath = AttachmentUtils.copyUriToInternalStorage(context, it)
+            if (savedPath != null) viewModel.onAttachmentChange(savedPath)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -104,55 +119,32 @@ fun CoffeeScreen(
                             modifier = Modifier.fillMaxWidth()
                         )
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            NumericTextField(
-                                value = form.freshWeight,
-                                onValueChange = viewModel::onFreshWeightChange,
-                                label = "പച്ച കാപ്പിക്കുരു (കിലോ)",
-                                modifier = Modifier.weight(1f)
-                            )
-                            NumericTextField(
-                                value = form.dryWeight,
-                                onValueChange = viewModel::onDryWeightChange,
-                                label = "ഉണക്കിയ കാപ്പിക്കുരു (കിലോ)",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
+                        NumericTextField(
+                            value = form.freshWeight,
+                            onValueChange = viewModel::onFreshWeightChange,
+                            label = "പച്ച കാപ്പിക്കുരു തൂക്കം (കിലോ)",
+                            supportingText = "ആദ്യം പറിച്ച പച്ച കാപ്പിക്കുരുവിന്റെ തൂക്കം"
+                        )
 
                         NumericTextField(
-                            value = if (form.calculatedTotalWeight > 0) FormatUtils.formatIndianNumber(form.calculatedTotalWeight) else "",
-                            onValueChange = {},
-                            label = "മൊത്തം തൂക്കം (കിലോ)",
-                            readOnly = true
+                            value = form.dryWeight,
+                            onValueChange = viewModel::onDryWeightChange,
+                            label = "ഉണങ്ങിയതിനു ശേഷമുള്ള തൂക്കം (കിലോ)",
+                            supportingText = "അതേ കാപ്പിക്കുരു ഉണങ്ങിയപ്പോൾ കിട്ടിയ തൂക്കം"
                         )
 
                         NumericTextField(
                             value = form.rate,
                             onValueChange = viewModel::onRateChange,
-                            label = "കിലോയ്ക്കുള്ള നിരക്ക് (₹)"
+                            label = "ഒരു കിലോയ്ക്കുള്ള നിരക്ക് (₹)"
                         )
 
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(14.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text("മൊത്തം തുക", style = MaterialTheme.typography.titleMedium)
-                                Text(
-                                    text = form.calculatedAmount?.let { FormatUtils.formatIndianCurrency(it) } ?: "—",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                                )
-                            }
-                        }
+                        NumericTextField(
+                            value = form.amount,
+                            onValueChange = viewModel::onAmountChange,
+                            label = "മൊത്തം തുക (₹)",
+                            supportingText = "നേരിട്ട് തുക നൽകാം"
+                        )
 
                         OutlinedTextField(
                             value = form.notes,
@@ -161,6 +153,13 @@ fun CoffeeScreen(
                             minLines = 2,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
+                        )
+
+                        AttachmentPickerRow(
+                            attachmentPath = form.attachmentPath,
+                            onPickFile = { filePickerLauncher.launch(arrayOf("image/*", "application/pdf", "*/*")) },
+                            onRemove = { viewModel.onAttachmentChange(null) },
+                            onView = { viewingFilePath = it }
                         )
 
                         form.errorMessage?.let {
@@ -218,9 +217,11 @@ fun CoffeeScreen(
                         plotName = entry.plotName,
                         freshWeight = entry.freshWeight,
                         dryWeight = entry.dryWeight,
-                        totalWeight = entry.totalWeight,
+                        rate = entry.rate,
                         amount = entry.amount,
                         notes = entry.notes,
+                        attachmentPath = entry.attachmentPath,
+                        onViewAttachment = { viewingFilePath = it },
                         onEdit = { viewModel.startEditing(entry) },
                         onDelete = { entryToDelete = entry }
                     )
@@ -239,5 +240,9 @@ fun CoffeeScreen(
             },
             onDismiss = { entryToDelete = null }
         )
+    }
+
+    viewingFilePath?.let { path ->
+        AttachmentViewerDialog(filePath = path, onDismiss = { viewingFilePath = null })
     }
 }

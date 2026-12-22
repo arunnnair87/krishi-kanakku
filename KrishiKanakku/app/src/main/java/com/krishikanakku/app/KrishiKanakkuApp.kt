@@ -11,7 +11,8 @@ class KrishiKanakkuApp : Application() {
         KrishiRepository(
             database.rubberDao(),
             database.pepperDao(),
-            database.coffeeDao()
+            database.coffeeDao(),
+            database.monthlyDao()
         )
     }
     val settingsDataStore by lazy { SettingsDataStore(this) }

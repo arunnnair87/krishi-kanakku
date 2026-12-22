@@ -1,9 +1,11 @@
 package com.krishikanakku.app.data.repository
 
 import com.krishikanakku.app.data.dao.CoffeeDao
+import com.krishikanakku.app.data.dao.MonthlyDao
 import com.krishikanakku.app.data.dao.PepperDao
 import com.krishikanakku.app.data.dao.RubberDao
 import com.krishikanakku.app.data.entity.CoffeeEntry
+import com.krishikanakku.app.data.entity.MonthlyEntry
 import com.krishikanakku.app.data.entity.PepperEntry
 import com.krishikanakku.app.data.entity.RubberEntry
 import com.krishikanakku.app.data.model.CropTotals
@@ -15,42 +17,44 @@ import kotlinx.coroutines.flow.combine
 class KrishiRepository(
     private val rubberDao: RubberDao,
     private val pepperDao: PepperDao,
-    private val coffeeDao: CoffeeDao
+    private val coffeeDao: CoffeeDao,
+    private val monthlyDao: MonthlyDao
 ) {
     // Rubber operations
     fun getAllRubber(): Flow<List<RubberEntry>> = rubberDao.getAllByCrop(CropType.RUBBER.name)
-    fun getRubberByDateRange(start: Long, end: Long): Flow<List<RubberEntry>> =
-        rubberDao.getByDateRange(start, end)
+    fun getRubberByDateRange(start: Long, end: Long): Flow<List<RubberEntry>> = rubberDao.getByDateRange(start, end)
     fun getRubberTotals(): Flow<CropTotals> = rubberDao.getTotals()
-    fun getRubberTotalsInRange(start: Long, end: Long): Flow<CropTotals> =
-        rubberDao.getTotalsInRange(start, end)
+    suspend fun getAllRubberSnapshot(): List<RubberEntry> = rubberDao.getAllSnapshot()
     suspend fun insertRubber(entry: RubberEntry): Long = rubberDao.insert(entry)
     suspend fun updateRubber(entry: RubberEntry) = rubberDao.update(entry)
     suspend fun deleteRubber(entry: RubberEntry) = rubberDao.delete(entry)
 
     // Pepper operations
     fun getAllPepper(): Flow<List<PepperEntry>> = pepperDao.getAllByCrop(CropType.PEPPER.name)
-    fun getPepperByDateRange(start: Long, end: Long): Flow<List<PepperEntry>> =
-        pepperDao.getByDateRange(start, end)
+    fun getPepperByDateRange(start: Long, end: Long): Flow<List<PepperEntry>> = pepperDao.getByDateRange(start, end)
     fun getPepperTotals(): Flow<CropTotals> = pepperDao.getTotals()
-    fun getPepperTotalsInRange(start: Long, end: Long): Flow<CropTotals> =
-        pepperDao.getTotalsInRange(start, end)
+    suspend fun getAllPepperSnapshot(): List<PepperEntry> = pepperDao.getAllSnapshot()
     suspend fun insertPepper(entry: PepperEntry): Long = pepperDao.insert(entry)
     suspend fun updatePepper(entry: PepperEntry) = pepperDao.update(entry)
     suspend fun deletePepper(entry: PepperEntry) = pepperDao.delete(entry)
 
     // Coffee operations
     fun getAllCoffee(): Flow<List<CoffeeEntry>> = coffeeDao.getAllByCrop(CropType.COFFEE.name)
-    fun getCoffeeByDateRange(start: Long, end: Long): Flow<List<CoffeeEntry>> =
-        coffeeDao.getByDateRange(start, end)
+    fun getCoffeeByDateRange(start: Long, end: Long): Flow<List<CoffeeEntry>> = coffeeDao.getByDateRange(start, end)
     fun getCoffeeTotals(): Flow<CropTotals> = coffeeDao.getTotals()
-    fun getCoffeeTotalsInRange(start: Long, end: Long): Flow<CropTotals> =
-        coffeeDao.getTotalsInRange(start, end)
+    suspend fun getAllCoffeeSnapshot(): List<CoffeeEntry> = coffeeDao.getAllSnapshot()
     suspend fun insertCoffee(entry: CoffeeEntry): Long = coffeeDao.insert(entry)
     suspend fun updateCoffee(entry: CoffeeEntry) = coffeeDao.update(entry)
     suspend fun deleteCoffee(entry: CoffeeEntry) = coffeeDao.delete(entry)
 
-    // Combined stream of all entries sorted by newest date first
+    // Monthly Estate operations
+    fun getAllMonthly(): Flow<List<MonthlyEntry>> = monthlyDao.getAll()
+    suspend fun getAllMonthlySnapshot(): List<MonthlyEntry> = monthlyDao.getAllSnapshot()
+    suspend fun insertMonthly(entry: MonthlyEntry): Long = monthlyDao.insert(entry)
+    suspend fun updateMonthly(entry: MonthlyEntry) = monthlyDao.update(entry)
+    suspend fun deleteMonthly(entry: MonthlyEntry) = monthlyDao.delete(entry)
+
+    // Combined stream
     fun getAllUnifiedEntries(): Flow<List<UnifiedCropEntry>> {
         return combine(
             getAllRubber(),
@@ -90,7 +94,8 @@ class KrishiRepository(
         drcPercent = drcPercent,
         scrapWeight = scrapWeight,
         dryRubberWeight = dryRubberWeight,
-        tappingDays = tappingDays
+        tappingDays = tappingDays,
+        attachmentPath = attachmentPath
     )
 
     private fun PepperEntry.toUnified() = UnifiedCropEntry(
@@ -105,7 +110,8 @@ class KrishiRepository(
         amount = amount,
         notes = notes,
         createdAt = createdAt,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        attachmentPath = attachmentPath
     )
 
     private fun CoffeeEntry.toUnified() = UnifiedCropEntry(
@@ -120,6 +126,7 @@ class KrishiRepository(
         amount = amount,
         notes = notes,
         createdAt = createdAt,
-        updatedAt = updatedAt
+        updatedAt = updatedAt,
+        attachmentPath = attachmentPath
     )
 }

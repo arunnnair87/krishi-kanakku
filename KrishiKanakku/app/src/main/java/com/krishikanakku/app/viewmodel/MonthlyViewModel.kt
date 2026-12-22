@@ -1,0 +1,140 @@
+package com.krishikanakku.app.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.krishikanakku.app.data.entity.MonthlyEntry
+import com.krishikanakku.app.data.repository.KrishiRepository
+import com.krishikanakku.app.util.FormatUtils
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+data class MonthlyFormState(
+    val editingId: Long? = null,
+    val editingCreatedAt: Long? = null,
+    val monthYear: String = SimpleDateFormat("yyyy-MM", Locale.US).format(Date()),
+    val estateName: String = "",
+    val amount: String = "",
+    val notes: String = "",
+    val attachmentPath: String? = null,
+    val errorMessage: String? = null,
+    val successMessage: String? = null
+)
+
+data class MonthlyUiState(
+    val isLoading: Boolean = true,
+    val loadError: String? = null,
+    val form: MonthlyFormState = MonthlyFormState(),
+    val entries: List<MonthlyEntry> = emptyList(),
+    val totalAmount: Double = 0.0
+)
+
+class MonthlyViewModel(private val repository: KrishiRepository) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(MonthlyUiState())
+    val uiState: StateFlow<MonthlyUiState> = _uiState.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            repository.getAllMonthly()
+                .catch { e ->
+                    _uiState.update {
+                        it.copy(isLoading = false, loadError = "മാസക്കണക്ക് ലോഡ് ചെയ്യാനായില്ല: ${e.localizedMessage ?: ""}")
+                    }
+                }
+                .collect { list ->
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            loadError = null,
+                            entries = list,
+                            totalAmount = list.sumOf { e -> e.amount }
+                        )
+                    }
+                }
+        }
+    }
+
+    fun onMonthYearChange(v: String) = _uiState.update { it.copy(form = it.form.copy(monthYear = v, errorMessage = null, successMessage = null)) }
+    fun onEstateNameChange(v: String) = _uiState.update { it.copy(form = it.form.copy(estateName = v, errorMessage = null, successMessage = null)) }
+    fun onAmountChange(v: String) = _uiState.update { it.copy(form = it.form.copy(amount = FormatUtils.sanitizeDecimalInput(v), errorMessage = null, successMessage = null)) }
+    fun onNotesChange(v: String) = _uiState.update { it.copy(form = it.form.copy(notes = v)) }
+    fun onAttachmentChange(path: String?) = _uiState.update { it.copy(form = it.form.copy(attachmentPath = path)) }
+
+    fun startEditing(entry: MonthlyEntry) {
+        _uiState.update {
+            it.copy(
+                form = MonthlyFormState(
+                    editingId = entry.id,
+                    editingCreatedAt = entry.createdAt,
+                    monthYear = entry.monthYear,
+                    estateName = entry.estateName,
+                    amount = FormatUtils.formatCleanNumber(entry.amount, 2).replace(",", ""),
+                    notes = entry.notes,
+                    attachmentPath = entry.attachmentPath
+                )
+            )
+        }
+    }
+
+    fun clearForm() = _uiState.update { it.copy(form = MonthlyFormState()) }
+
+    fun saveEntry() {
+        val form = _uiState.value.form
+        val amount = FormatUtils.parseDoubleOrNull(form.amount) ?: 0.0
+
+        if (form.monthYear.isBlank()) {
+            _uiState.update { it.copy(form = it.form.copy(errorMessage = "ദയവായി മാസം തിരഞ്ഞെടുക്കുക.")) }
+            return
+        }
+        if (form.estateName.isBlank()) {
+            _uiState.update { it.copy(form = it.form.copy(errorMessage = "ദയവായി തോട്ടത്തിന്റെ പേര് നൽകുക.")) }
+            return
+        }
+        if (amount <= 0.0) {
+            _uiState.update { it.copy(form = it.form.copy(errorMessage = "തുക പൂജ്യത്തിൽ കൂടുതലായിരിക്കണം.")) }
+            return
+        }
+
+        val now = System.currentTimeMillis()
+        val entry = MonthlyEntry(
+            id = form.editingId ?: 0L,
+            monthYear = form.monthYear.trim(),
+            estateName = form.estateName.trim(),
+            amount = amount,
+            notes = form.notes.trim(),
+            attachmentPath = form.attachmentPath,
+            createdAt = form.editingCreatedAt ?: now,
+            updatedAt = now
+        )
+
+        viewModelScope.launch {
+            try {
+                if (form.editingId != null) repository.updateMonthly(entry)
+                else repository.insertMonthly(entry)
+                _uiState.update {
+                    it.copy(
+                        form = MonthlyFormState(
+                            successMessage = if (form.editingId != null) "മാസക്കണക്ക് അപ്ഡേറ്റ് ചെയ്തു" else "മാസക്കണക്ക് സേവ് ചെയ്തു"
+                        )
+                    )
+                }
+            } catch (e: Exception) {
+                _uiState.update { it.copy(form = it.form.copy(errorMessage = "സേവ് ചെയ്യുന്നതിൽ പിശക്: ${e.localizedMessage ?: ""}")) }
+            }
+        }
+    }
+
+    fun deleteEntry(entry: MonthlyEntry) {
+        viewModelScope.launch {
+            repository.deleteMonthly(entry)
+            if (_uiState.value.form.editingId == entry.id) clearForm()
+        }
+    }
+}

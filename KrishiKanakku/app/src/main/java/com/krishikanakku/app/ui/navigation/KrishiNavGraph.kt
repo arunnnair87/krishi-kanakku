@@ -20,6 +20,7 @@ import com.krishikanakku.app.data.model.CropType
 import com.krishikanakku.app.ui.screens.CoffeeScreen
 import com.krishikanakku.app.ui.screens.HistoryScreen
 import com.krishikanakku.app.ui.screens.HomeScreen
+import com.krishikanakku.app.ui.screens.MonthlyScreen
 import com.krishikanakku.app.ui.screens.PepperScreen
 import com.krishikanakku.app.ui.screens.ReportsScreen
 import com.krishikanakku.app.ui.screens.RubberScreen
@@ -28,6 +29,7 @@ import com.krishikanakku.app.viewmodel.CoffeeViewModel
 import com.krishikanakku.app.viewmodel.HistoryViewModel
 import com.krishikanakku.app.viewmodel.HomeViewModel
 import com.krishikanakku.app.viewmodel.KrishiViewModelFactory
+import com.krishikanakku.app.viewmodel.MonthlyViewModel
 import com.krishikanakku.app.viewmodel.PepperViewModel
 import com.krishikanakku.app.viewmodel.ReportsViewModel
 import com.krishikanakku.app.viewmodel.RubberViewModel
@@ -86,7 +88,9 @@ fun KrishiNavGraph(app: KrishiKanakkuApp) {
                             CropType.PEPPER -> navController.navigate(Screen.Pepper.route)
                             CropType.COFFEE -> navController.navigate(Screen.Coffee.route)
                         }
-                    }
+                    },
+                    onOpenMonthly = { navController.navigate(Screen.Monthly.route) },
+                    onOpenSettings = { navController.navigate(Screen.Settings.route) }
                 )
             }
             composable(Screen.Rubber.route) {
@@ -100,6 +104,10 @@ fun KrishiNavGraph(app: KrishiKanakkuApp) {
             composable(Screen.Coffee.route) {
                 val vm: CoffeeViewModel = viewModel(factory = factory)
                 CoffeeScreen(viewModel = vm, onBack = { navController.popBackStack() })
+            }
+            composable(Screen.Monthly.route) {
+                val vm: MonthlyViewModel = viewModel(factory = factory)
+                MonthlyScreen(viewModel = vm, onBack = { navController.popBackStack() })
             }
             composable(Screen.History.route) {
                 val vm: HistoryViewModel = viewModel(factory = factory)

@@ -10,12 +10,13 @@ data class PepperEntry(
     val cropType: String = "PEPPER",
     val date: Long,
     val plotName: String = "",
-    val freshWeight: Double = 0.0,
-    val dryWeight: Double = 0.0,
-    val totalWeight: Double = 0.0,
+    val freshWeight: Double = 0.0, // Green pepper harvested
+    val dryWeight: Double = 0.0,   // Dried weight of that SAME pepper
+    val totalWeight: Double = 0.0, // Equals dryWeight (or freshWeight if not yet dried)
     val rate: Double? = null,
-    val amount: Double? = null,
+    val amount: Double? = null,    // Manually entered final amount
     val notes: String = "",
     val createdAt: Long = System.currentTimeMillis(),
-    val updatedAt: Long = System.currentTimeMillis()
+    val updatedAt: Long = System.currentTimeMillis(),
+    val attachmentPath: String? = null
 )

@@ -45,7 +45,7 @@ class CoffeeViewModel(
             val rate = settingsDataStore.settingsFlow.first().defaultCoffeeRate
             if (rate > 0.0 && _uiState.value.form.rate.isBlank()) {
                 _uiState.update { state ->
-                    state.copy(form = state.form.copy(rate = String.format(java.util.Locale.US, "%.2f", rate)))
+                    state.copy(form = state.form.copy(rate = FormatUtils.formatCleanNumber(rate, 2).replace(",", "")))
                 }
             }
         }
@@ -84,86 +84,73 @@ class CoffeeViewModel(
             filteredEntries = filtered,
             totals = CropTotals(
                 count = filtered.size,
-                totalWeight = filtered.sumOf { it.totalWeight },
+                totalWeight = filtered.sumOf { if (it.dryWeight > 0) it.dryWeight else it.freshWeight },
                 totalAmount = filtered.sumOf { it.amount ?: 0.0 }
             )
         )
     }
 
-    private fun recalculate(form: SimpleCropFormState): SimpleCropFormState {
-        val fresh = FormatUtils.parseDoubleOrNull(form.freshWeight) ?: 0.0
-        val dry = FormatUtils.parseDoubleOrNull(form.dryWeight) ?: 0.0
-        val total = fresh + dry
-        val rate = FormatUtils.parseDoubleOrNull(form.rate)
-        val amount = if (rate != null && rate >= 0.0 && total > 0.0) total * rate else null
-        return form.copy(
-            calculatedTotalWeight = total,
-            calculatedAmount = amount,
-            errorMessage = null,
-            successMessage = null
-        )
-    }
-
-    fun onDateChange(date: Long) = _uiState.update { it.copy(form = it.form.copy(date = date, errorMessage = null)) }
-    fun onPlotNameChange(v: String) = _uiState.update { it.copy(form = it.form.copy(plotName = v, errorMessage = null)) }
-    fun onFreshWeightChange(v: String) = _uiState.update {
-        it.copy(form = recalculate(it.form.copy(freshWeight = FormatUtils.sanitizeDecimalInput(v))))
-    }
-    fun onDryWeightChange(v: String) = _uiState.update {
-        it.copy(form = recalculate(it.form.copy(dryWeight = FormatUtils.sanitizeDecimalInput(v))))
-    }
-    fun onRateChange(v: String) = _uiState.update {
-        it.copy(form = recalculate(it.form.copy(rate = FormatUtils.sanitizeDecimalInput(v))))
-    }
+    fun onDateChange(date: Long) = _uiState.update { it.copy(form = it.form.copy(date = date, errorMessage = null, successMessage = null)) }
+    fun onPlotNameChange(v: String) = _uiState.update { it.copy(form = it.form.copy(plotName = v, errorMessage = null, successMessage = null)) }
+    fun onFreshWeightChange(v: String) = _uiState.update { it.copy(form = it.form.copy(freshWeight = FormatUtils.sanitizeDecimalInput(v), errorMessage = null, successMessage = null)) }
+    fun onDryWeightChange(v: String) = _uiState.update { it.copy(form = it.form.copy(dryWeight = FormatUtils.sanitizeDecimalInput(v), errorMessage = null, successMessage = null)) }
+    fun onRateChange(v: String) = _uiState.update { it.copy(form = it.form.copy(rate = FormatUtils.sanitizeDecimalInput(v), errorMessage = null, successMessage = null)) }
+    fun onAmountChange(v: String) = _uiState.update { it.copy(form = it.form.copy(amount = FormatUtils.sanitizeDecimalInput(v), errorMessage = null, successMessage = null)) }
     fun onNotesChange(v: String) = _uiState.update { it.copy(form = it.form.copy(notes = v)) }
+    fun onAttachmentChange(path: String?) = _uiState.update { it.copy(form = it.form.copy(attachmentPath = path)) }
     fun onSearchQueryChange(q: String) = _uiState.update { applyFilters(it.copy(searchQuery = q)) }
     fun onDateFilterChange(start: Long?, end: Long?) = _uiState.update {
         applyFilters(it.copy(filterStartDate = start, filterEndDate = end))
     }
 
     fun startEditing(entry: CoffeeEntry) {
-        val form = SimpleCropFormState(
-            editingId = entry.id,
-            editingCreatedAt = entry.createdAt,
-            date = entry.date,
-            plotName = entry.plotName,
-            freshWeight = if (entry.freshWeight > 0) entry.freshWeight.toString() else "",
-            dryWeight = if (entry.dryWeight > 0) entry.dryWeight.toString() else "",
-            rate = entry.rate?.toString() ?: "",
-            notes = entry.notes,
-            calculatedTotalWeight = entry.totalWeight,
-            calculatedAmount = entry.amount
-        )
-        _uiState.update { it.copy(form = form) }
+        _uiState.update {
+            it.copy(
+                form = SimpleCropFormState(
+                    editingId = entry.id,
+                    editingCreatedAt = entry.createdAt,
+                    date = entry.date,
+                    plotName = entry.plotName,
+                    freshWeight = if (entry.freshWeight > 0) FormatUtils.formatCleanNumber(entry.freshWeight, 2).replace(",", "") else "",
+                    dryWeight = if (entry.dryWeight > 0) FormatUtils.formatCleanNumber(entry.dryWeight, 2).replace(",", "") else "",
+                    rate = entry.rate?.let { r -> FormatUtils.formatCleanNumber(r, 2).replace(",", "") } ?: "",
+                    amount = entry.amount?.let { a -> FormatUtils.formatCleanNumber(a, 2).replace(",", "") } ?: "",
+                    notes = entry.notes,
+                    attachmentPath = entry.attachmentPath
+                )
+            )
+        }
     }
 
     fun clearForm() {
         viewModelScope.launch {
             val rate = settingsDataStore.settingsFlow.first().defaultCoffeeRate
-            val rateStr = if (rate > 0.0) String.format(java.util.Locale.US, "%.2f", rate) else ""
+            val rateStr = if (rate > 0.0) FormatUtils.formatCleanNumber(rate, 2).replace(",", "") else ""
             _uiState.update { it.copy(form = SimpleCropFormState(rate = rateStr)) }
         }
     }
-
-    fun dismissMessages() = _uiState.update { it.copy(form = it.form.copy(errorMessage = null, successMessage = null)) }
 
     fun saveEntry() {
         val form = _uiState.value.form
         val fresh = FormatUtils.parseDoubleOrNull(form.freshWeight) ?: 0.0
         val dry = FormatUtils.parseDoubleOrNull(form.dryWeight) ?: 0.0
-        val total = fresh + dry
         val rate = FormatUtils.parseDoubleOrNull(form.rate)
+        val amount = FormatUtils.parseDoubleOrNull(form.amount)
 
         if (form.date <= 0L) {
             setError("ദയവായി ശരിയായ തീയതി തിരഞ്ഞെടുക്കുക.")
             return
         }
-        if (total <= 0.0) {
-            setError("തൂക്കം പൂജ്യത്തിൽ കൂടുതലായിരിക്കണം.")
+        if (fresh <= 0.0 && dry <= 0.0) {
+            setError("പച്ച അല്ലെങ്കിൽ ഉണക്കിയ കാപ്പിക്കുരു തൂക്കം നൽകുക.")
             return
         }
         if (rate != null && rate < 0.0) {
             setError("നിരക്ക് പൂജ്യത്തിൽ കുറവാകരുത്.")
+            return
+        }
+        if (amount != null && amount < 0.0) {
+            setError("തുക പൂജ്യത്തിൽ കുറവാകരുത്.")
             return
         }
 
@@ -175,12 +162,13 @@ class CoffeeViewModel(
             plotName = form.plotName.trim(),
             freshWeight = fresh,
             dryWeight = dry,
-            totalWeight = total,
+            totalWeight = if (dry > 0.0) dry else fresh,
             rate = rate,
-            amount = rate?.let { total * it },
+            amount = amount,
             notes = form.notes.trim(),
             createdAt = form.editingCreatedAt ?: now,
-            updatedAt = now
+            updatedAt = now,
+            attachmentPath = form.attachmentPath
         )
 
         viewModelScope.launch {
@@ -191,12 +179,12 @@ class CoffeeViewModel(
                     repository.insertCoffee(entry)
                 }
                 val defaultRate = settingsDataStore.settingsFlow.first().defaultCoffeeRate
-                val rateStr = if (defaultRate > 0.0) String.format(java.util.Locale.US, "%.2f", defaultRate) else ""
+                val rateStr = if (defaultRate > 0.0) FormatUtils.formatCleanNumber(defaultRate, 2).replace(",", "") else ""
                 _uiState.update {
                     it.copy(
                         form = SimpleCropFormState(
                             rate = rateStr,
-                            successMessage = if (form.editingId != null) "രേഖ വിജയകരമായി അപ്ഡേറ്റ് ചെയ്തു" else "രേഖ വിജയകരമായി സേവ് ചെയ്തു"
+                            successMessage = if (form.editingId != null) "രേഖ അപ്ഡേറ്റ് ചെയ്തു" else "രേഖ വിജയകരമായി സേവ് ചെയ്തു"
                         )
                     )
                 }

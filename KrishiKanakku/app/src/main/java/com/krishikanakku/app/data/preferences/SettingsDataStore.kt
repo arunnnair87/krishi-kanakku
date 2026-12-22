@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.doublePreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -18,7 +19,9 @@ data class UserSettings(
     val defaultPepperRate: Double = 0.0,
     val defaultCoffeeRate: Double = 0.0,
     val language: String = "ml",
-    val darkMode: Boolean = false
+    val darkMode: Boolean = false,
+    val syncFolderUri: String? = null,
+    val lastSyncTime: Long = 0L
 )
 
 class SettingsDataStore(private val context: Context) {
@@ -29,6 +32,8 @@ class SettingsDataStore(private val context: Context) {
         val COFFEE_RATE = doublePreferencesKey("default_coffee_rate")
         val LANGUAGE = stringPreferencesKey("language")
         val DARK_MODE = booleanPreferencesKey("dark_mode")
+        val SYNC_FOLDER_URI = stringPreferencesKey("sync_folder_uri")
+        val LAST_SYNC_TIME = longPreferencesKey("last_sync_time")
     }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
@@ -37,7 +42,9 @@ class SettingsDataStore(private val context: Context) {
             defaultPepperRate = prefs[Keys.PEPPER_RATE] ?: 0.0,
             defaultCoffeeRate = prefs[Keys.COFFEE_RATE] ?: 0.0,
             language = prefs[Keys.LANGUAGE] ?: "ml",
-            darkMode = prefs[Keys.DARK_MODE] ?: false
+            darkMode = prefs[Keys.DARK_MODE] ?: false,
+            syncFolderUri = prefs[Keys.SYNC_FOLDER_URI],
+            lastSyncTime = prefs[Keys.LAST_SYNC_TIME] ?: 0L
         )
     }
 
@@ -50,14 +57,21 @@ class SettingsDataStore(private val context: Context) {
     }
 
     suspend fun setLanguage(languageCode: String) {
-        context.dataStore.edit { prefs ->
-            prefs[Keys.LANGUAGE] = languageCode
-        }
+        context.dataStore.edit { prefs -> prefs[Keys.LANGUAGE] = languageCode }
     }
 
     suspend fun setDarkMode(enabled: Boolean) {
+        context.dataStore.edit { prefs -> prefs[Keys.DARK_MODE] = enabled }
+    }
+
+    suspend fun setSyncFolderUri(uri: String?) {
         context.dataStore.edit { prefs ->
-            prefs[Keys.DARK_MODE] = enabled
+            if (uri == null) prefs.remove(Keys.SYNC_FOLDER_URI)
+            else prefs[Keys.SYNC_FOLDER_URI] = uri
         }
+    }
+
+    suspend fun setLastSyncTime(timeMillis: Long) {
+        context.dataStore.edit { prefs -> prefs[Keys.LAST_SYNC_TIME] = timeMillis }
     }
 }

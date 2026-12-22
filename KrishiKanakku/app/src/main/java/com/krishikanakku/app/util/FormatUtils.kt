@@ -6,6 +6,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
 
 object FormatUtils {
 
@@ -20,9 +21,6 @@ object FormatUtils {
         "ഞായർ", "തിങ്കൾ", "ചൊവ്വ", "ബുധൻ", "വ്യാഴം", "വെള്ളി", "ശനി"
     )
 
-    /**
-     * Formats numbers in Indian numbering system: e.g. 1,25,000.00
-     */
     fun formatIndianNumber(value: Double?, decimals: Int = 2): String {
         val safeValue = value ?: 0.0
         val symbols = DecimalFormatSymbols(indianLocale)
@@ -38,16 +36,31 @@ object FormatUtils {
         }
     }
 
-    /**
-     * Formats currency in Indian Rupees: e.g. ₹ 1,25,000.00
-     */
+    /** Formats e.g. 232.0 -> "232", 60.6 -> "60.6" */
+    fun formatCleanNumber(value: Double?, maxDecimals: Int = 1): String {
+        val safe = value ?: 0.0
+        val rounded = if (maxDecimals == 1) (safe * 10.0).roundToInt() / 10.0 else safe
+        return if (rounded % 1.0 == 0.0) {
+            formatIndianNumber(rounded, 0)
+        } else {
+            formatIndianNumber(rounded, maxDecimals)
+        }
+    }
+
     fun formatIndianCurrency(value: Double?): String {
         return "₹ ${formatIndianNumber(value ?: 0.0, 2)}"
     }
 
-    /**
-     * Formats date in readable Malayalam: e.g. 22 ഡിസംബർ 2026, ചൊവ്വ
-     */
+    /** Formats ₹ 13,938 without .00 when whole number */
+    fun formatIndianCurrencyClean(value: Double?): String {
+        val safe = value ?: 0.0
+        return if (safe % 1.0 == 0.0) {
+            "₹${formatIndianNumber(safe, 0)}"
+        } else {
+            "₹${formatIndianNumber(safe, 2)}"
+        }
+    }
+
     fun formatDateMalayalam(timestamp: Long, includeDay: Boolean = false): String {
         val cal = Calendar.getInstance().apply { timeInMillis = timestamp }
         val day = cal.get(Calendar.DAY_OF_MONTH)
@@ -63,6 +76,10 @@ object FormatUtils {
 
     fun formatDateShort(timestamp: Long): String {
         return SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(timestamp))
+    }
+
+    fun formatDateReceipt(timestamp: Long): String {
+        return SimpleDateFormat("dd/MM/yy", Locale.getDefault()).format(Date(timestamp))
     }
 
     fun startOfDay(timestamp: Long): Long {
@@ -120,9 +137,6 @@ object FormatUtils {
         return start to end
     }
 
-    /**
-     * Allow only digits and at most one decimal point.
-     */
     fun sanitizeDecimalInput(input: String): String {
         val filtered = input.filter { it.isDigit() || it == '.' }
         val dotIndex = filtered.indexOf('.')

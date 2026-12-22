@@ -18,6 +18,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -47,7 +49,9 @@ import com.krishikanakku.app.viewmodel.HomeViewModel
 @Composable
 fun HomeScreen(
     viewModel: HomeViewModel,
-    onOpenCrop: (CropType) -> Unit
+    onOpenCrop: (CropType) -> Unit,
+    onOpenMonthly: () -> Unit = {},
+    onOpenSettings: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
     var showCropSelector by remember { mutableStateOf(false) }
@@ -75,6 +79,14 @@ fun HomeScreen(
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.primary
             )
+            TextButton(onClick = onOpenSettings) {
+                Icon(
+                    imageVector = androidx.compose.material.icons.Icons.Rounded.CloudSync,
+                    contentDescription = "സിങ്ക്"
+                )
+                Spacer(Modifier.width(6.dp))
+                Text("ഗൂഗിൾ ഡ്രൈവ് സിങ്ക്")
+            }
             Spacer(Modifier.height(4.dp))
             Text(
                 text = FormatUtils.formatDateMalayalam(System.currentTimeMillis(), includeDay = true),
@@ -123,6 +135,51 @@ fun HomeScreen(
                     latestAmount = state.latestCoffee?.amount,
                     onClick = { onOpenCrop(CropType.COFFEE) }
                 )
+
+                Spacer(Modifier.height(14.dp))
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(onClick = onOpenMonthly),
+                    shape = RoundedCornerShape(22.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(18.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.CalendarMonth,
+                            contentDescription = "മാസക്കണക്ക്",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(38.dp)
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "മാസക്കണക്ക് (തോട്ടം തുക)",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Text(
+                                text = "മാസം, തോട്ടത്തിന്റെ പേര്, തുക മാത്രം ചേർക്കുക",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowForwardIos,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
 
                 Spacer(Modifier.height(22.dp))
 

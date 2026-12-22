@@ -13,10 +13,10 @@ data class UnifiedCropEntry(
     val notes: String,
     val createdAt: Long,
     val updatedAt: Long,
-    // Rubber-specific optional metadata
     val latexVolume: Double? = null,
     val drcPercent: Double? = null,
     val scrapWeight: Double? = null,
     val dryRubberWeight: Double? = null,
-    val tappingDays: Int? = null
+    val tappingDays: Int? = null,
+    val attachmentPath: String? = null
 )
