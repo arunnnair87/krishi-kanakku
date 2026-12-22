@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">കൃഷി കണക്ക്</string>
+    <string name="nav_home">ഹോം</string>
+    <string name="nav_history">രേഖകൾ</string>
+    <string name="nav_reports">റിപ്പോർട്ട്</string>
+    <string name="nav_settings">ക്രമീകരണം</string>
+
+    <string name="crop_rubber">റബ്ബർ</string>
+    <string name="crop_pepper">കുരുമുളക്</string>
+    <string name="crop_coffee">കാപ്പി</string>
+    <string name="all_crops">എല്ലാം</string>
+
+    <string name="today_total">ഇന്നത്തെ മൊത്തം തുക</string>
+    <string name="month_total">ഈ മാസത്തെ മൊത്തം തുക</string>
+    <string name="total_entries">ആകെ എൻട്രികൾ</string>
+    <string name="new_entry">പുതിയ എൻട്രി</string>
+    <string name="select_crop">വിള തിരഞ്ഞെടുക്കുക</string>
+    <string name="saved_records">സേവ് ചെയ്ത രേഖകൾ</string>
+    <string name="no_records">ഇതുവരെ രേഖകൾ ഇല്ല</string>
+    <string name="loading">ലോഡ് ചെയ്യുന്നു…</string>
+
+    <string name="date">തീയതി</string>
+    <string name="plot_name">തോട്ടം / ബ്ലോക്ക് പേര്</string>
+    <string name="tapping_days">ടാപ്പിംഗ് ദിവസങ്ങൾ</string>
+    <string name="latex_volume">ലാറ്റക്സ് അളവ് (ലിറ്റർ)</string>
+    <string name="drc_percent">DRC ശതമാനം (%)</string>
+    <string name="scrap_weight">സ്ക്രാപ്പ് തൂക്കം (കിലോ)</string>
+    <string name="dry_rubber_weight">ഡ്രൈ റബ്ബർ കണക്ക് (കിലോ)</string>
+    <string name="fresh_pepper_weight">പച്ച കുരുമുളകിന്റെ തൂക്കം (കിലോ)</string>
+    <string name="dry_pepper_weight">ഉണക്കിയ കുരുമുളകിന്റെ തൂക്കം (കിലോ)</string>
+    <string name="fresh_coffee_weight">പച്ച കാപ്പിക്കുരുവിന്റെ തൂക്കം (കിലോ)</string>
+    <string name="dry_coffee_weight">ഉണക്കിയ കാപ്പിക്കുരുവിന്റെ തൂക്കം (കിലോ)</string>
+    <string name="total_weight">മൊത്തം തൂക്കം (കിലോ)</string>
+    <string name="rate_per_kg">കിലോയ്ക്കുള്ള നിരക്ക് (₹)</string>
+    <string name="total_amount">മൊത്തം തുക (₹)</string>
+    <string name="notes">കുറിപ്പ്</string>
+
+    <string name="save">സേവ് ചെയ്യുക</string>
+    <string name="update">അപ്ഡേറ്റ് ചെയ്യുക</string>
+    <string name="cancel">റദ്ദാക്കുക</string>
+    <string name="edit">തിരുത്തുക</string>
+    <string name="delete">ഡിലീറ്റ് ചെയ്യുക</string>
+    <string name="clear">ക്ലിയർ</string>
+    <string name="search_hint">തോട്ടം അല്ലെങ്കിൽ കുറിപ്പ് തിരയുക…</string>
+
+    <string name="delete_confirm_title">രേഖ ഡിലീറ്റ് ചെയ്യണോ?</string>
+    <string name="delete_confirm_message">ഈ രേഖ ഡിലീറ്റ് ചെയ്യണോ? ഈ പ്രവൃത്തി തിരിച്ചെടുക്കാൻ കഴിയില്ല.</string>
+
+    <string name="this_month">ഈ മാസം</string>
+    <string name="last_month">കഴിഞ്ഞ മാസം</string>
+    <string name="this_year">ഈ വർഷം</string>
+    <string name="export_csv">CSV എക്സ്പോർട്ട്</string>
+    <string name="backup_data">ഡാറ്റ ബാക്കപ്പ് (JSON)</string>
+    <string name="default_rates">ഡിഫോൾട്ട് നിരക്കുകൾ</string>
+    <string name="save_settings">സെറ്റിംഗ്സ് സേവ് ചെയ്യുക</string>
+    <string name="language">ഭാഷ</string>
+    <string name="language_ml">മലയാളം (ഡിഫോൾട്ട്)</string>
+    <string name="about_app">ആപ്പ് വിവരണം</string>
+</resources>
