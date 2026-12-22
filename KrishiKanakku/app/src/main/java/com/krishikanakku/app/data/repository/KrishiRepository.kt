@@ -20,7 +20,6 @@ class KrishiRepository(
     private val coffeeDao: CoffeeDao,
     private val monthlyDao: MonthlyDao
 ) {
-    // Rubber operations
     fun getAllRubber(): Flow<List<RubberEntry>> = rubberDao.getAllByCrop(CropType.RUBBER.name)
     fun getRubberByDateRange(start: Long, end: Long): Flow<List<RubberEntry>> = rubberDao.getByDateRange(start, end)
     fun getRubberTotals(): Flow<CropTotals> = rubberDao.getTotals()
@@ -29,7 +28,6 @@ class KrishiRepository(
     suspend fun updateRubber(entry: RubberEntry) = rubberDao.update(entry)
     suspend fun deleteRubber(entry: RubberEntry) = rubberDao.delete(entry)
 
-    // Pepper operations
     fun getAllPepper(): Flow<List<PepperEntry>> = pepperDao.getAllByCrop(CropType.PEPPER.name)
     fun getPepperByDateRange(start: Long, end: Long): Flow<List<PepperEntry>> = pepperDao.getByDateRange(start, end)
     fun getPepperTotals(): Flow<CropTotals> = pepperDao.getTotals()
@@ -38,7 +36,6 @@ class KrishiRepository(
     suspend fun updatePepper(entry: PepperEntry) = pepperDao.update(entry)
     suspend fun deletePepper(entry: PepperEntry) = pepperDao.delete(entry)
 
-    // Coffee operations
     fun getAllCoffee(): Flow<List<CoffeeEntry>> = coffeeDao.getAllByCrop(CropType.COFFEE.name)
     fun getCoffeeByDateRange(start: Long, end: Long): Flow<List<CoffeeEntry>> = coffeeDao.getByDateRange(start, end)
     fun getCoffeeTotals(): Flow<CropTotals> = coffeeDao.getTotals()
@@ -47,24 +44,29 @@ class KrishiRepository(
     suspend fun updateCoffee(entry: CoffeeEntry) = coffeeDao.update(entry)
     suspend fun deleteCoffee(entry: CoffeeEntry) = coffeeDao.delete(entry)
 
-    // Monthly Estate operations
     fun getAllMonthly(): Flow<List<MonthlyEntry>> = monthlyDao.getAll()
     suspend fun getAllMonthlySnapshot(): List<MonthlyEntry> = monthlyDao.getAllSnapshot()
     suspend fun insertMonthly(entry: MonthlyEntry): Long = monthlyDao.insert(entry)
     suspend fun updateMonthly(entry: MonthlyEntry) = monthlyDao.update(entry)
     suspend fun deleteMonthly(entry: MonthlyEntry) = monthlyDao.delete(entry)
 
-    // Combined stream
+    /**
+     * Combined stream of ALL entries including Monthly/Estate entries mapped
+     * to their selected CropType (RUBBER / PEPPER / COFFEE), so crop totals
+     * on Reports, History, and Home are always accurate.
+     */
     fun getAllUnifiedEntries(): Flow<List<UnifiedCropEntry>> {
         return combine(
             getAllRubber(),
             getAllPepper(),
-            getAllCoffee()
-        ) { rubberList, pepperList, coffeeList ->
+            getAllCoffee(),
+            getAllMonthly()
+        ) { rubberList, pepperList, coffeeList, monthlyList ->
             val combined = mutableListOf<UnifiedCropEntry>()
             rubberList.forEach { combined.add(it.toUnified()) }
             pepperList.forEach { combined.add(it.toUnified()) }
             coffeeList.forEach { combined.add(it.toUnified()) }
+            monthlyList.forEach { combined.add(it.toUnified()) }
             combined.sortedWith(compareByDescending<UnifiedCropEntry> { it.date }.thenByDescending { it.createdAt })
         }
     }
@@ -74,6 +76,7 @@ class KrishiRepository(
         rubberDao.getAllSnapshot().forEach { list.add(it.toUnified()) }
         pepperDao.getAllSnapshot().forEach { list.add(it.toUnified()) }
         coffeeDao.getAllSnapshot().forEach { list.add(it.toUnified()) }
+        monthlyDao.getAllSnapshot().forEach { list.add(it.toUnified()) }
         return list.sortedWith(compareByDescending<UnifiedCropEntry> { it.date }.thenByDescending { it.createdAt })
     }
 
@@ -123,6 +126,22 @@ class KrishiRepository(
         dryWeight = dryWeight,
         totalWeight = totalWeight,
         rate = rate,
+        amount = amount,
+        notes = notes,
+        createdAt = createdAt,
+        updatedAt = updatedAt,
+        attachmentPath = attachmentPath
+    )
+
+    private fun MonthlyEntry.toUnified() = UnifiedCropEntry(
+        id = 1_000_000L + id, // Avoid key collision in LazyColumn with crop tables
+        cropType = CropType.fromName(cropType),
+        date = date,
+        plotName = "${estateName} (${monthYear})",
+        freshWeight = 0.0,
+        dryWeight = 0.0,
+        totalWeight = 0.0,
+        rate = null,
         amount = amount,
         notes = notes,
         createdAt = createdAt,

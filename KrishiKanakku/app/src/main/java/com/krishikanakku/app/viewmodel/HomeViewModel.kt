@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.krishikanakku.app.data.entity.CoffeeEntry
 import com.krishikanakku.app.data.entity.PepperEntry
 import com.krishikanakku.app.data.entity.RubberEntry
+import com.krishikanakku.app.data.model.CropType
 import com.krishikanakku.app.data.repository.KrishiRepository
 import com.krishikanakku.app.util.FormatUtils
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +21,9 @@ data class HomeUiState(
     val latestRubber: RubberEntry? = null,
     val latestPepper: PepperEntry? = null,
     val latestCoffee: CoffeeEntry? = null,
+    val rubberTotalAmount: Double = 0.0,
+    val pepperTotalAmount: Double = 0.0,
+    val coffeeTotalAmount: Double = 0.0,
     val todayTotalAmount: Double = 0.0,
     val monthTotalAmount: Double = 0.0,
     val totalEntries: Int = 0
@@ -42,15 +46,24 @@ class HomeViewModel(private val repository: KrishiRepository) : ViewModel() {
             combine(
                 repository.getAllRubber(),
                 repository.getAllPepper(),
-                repository.getAllCoffee()
-            ) { rubberList, pepperList, coffeeList ->
-                val todayRubber = rubberList.filter { it.date in todayStart..todayEnd }.sumOf { it.amount ?: 0.0 }
-                val todayPepper = pepperList.filter { it.date in todayStart..todayEnd }.sumOf { it.amount ?: 0.0 }
-                val todayCoffee = coffeeList.filter { it.date in todayStart..todayEnd }.sumOf { it.amount ?: 0.0 }
+                repository.getAllCoffee(),
+                repository.getAllMonthly()
+            ) { rubberList, pepperList, coffeeList, monthlyList ->
+                val monthlyRubber = monthlyList.filter { CropType.fromName(it.cropType) == CropType.RUBBER }
+                val monthlyPepper = monthlyList.filter { CropType.fromName(it.cropType) == CropType.PEPPER }
+                val monthlyCoffee = monthlyList.filter { CropType.fromName(it.cropType) == CropType.COFFEE }
 
-                val monthRubber = rubberList.filter { it.date in monthStart..monthEnd }.sumOf { it.amount ?: 0.0 }
-                val monthPepper = pepperList.filter { it.date in monthStart..monthEnd }.sumOf { it.amount ?: 0.0 }
-                val monthCoffee = coffeeList.filter { it.date in monthStart..monthEnd }.sumOf { it.amount ?: 0.0 }
+                val todayAmount =
+                    rubberList.filter { it.date in todayStart..todayEnd }.sumOf { it.amount ?: 0.0 } +
+                        pepperList.filter { it.date in todayStart..todayEnd }.sumOf { it.amount ?: 0.0 } +
+                        coffeeList.filter { it.date in todayStart..todayEnd }.sumOf { it.amount ?: 0.0 } +
+                        monthlyList.filter { it.date in todayStart..todayEnd }.sumOf { it.amount }
+
+                val monthAmount =
+                    rubberList.filter { it.date in monthStart..monthEnd }.sumOf { it.amount ?: 0.0 } +
+                        pepperList.filter { it.date in monthStart..monthEnd }.sumOf { it.amount ?: 0.0 } +
+                        coffeeList.filter { it.date in monthStart..monthEnd }.sumOf { it.amount ?: 0.0 } +
+                        monthlyList.filter { it.date in monthStart..monthEnd }.sumOf { it.amount }
 
                 HomeUiState(
                     isLoading = false,
@@ -58,9 +71,12 @@ class HomeViewModel(private val repository: KrishiRepository) : ViewModel() {
                     latestRubber = rubberList.firstOrNull(),
                     latestPepper = pepperList.firstOrNull(),
                     latestCoffee = coffeeList.firstOrNull(),
-                    todayTotalAmount = todayRubber + todayPepper + todayCoffee,
-                    monthTotalAmount = monthRubber + monthPepper + monthCoffee,
-                    totalEntries = rubberList.size + pepperList.size + coffeeList.size
+                    rubberTotalAmount = rubberList.sumOf { it.amount ?: 0.0 } + monthlyRubber.sumOf { it.amount },
+                    pepperTotalAmount = pepperList.sumOf { it.amount ?: 0.0 } + monthlyPepper.sumOf { it.amount },
+                    coffeeTotalAmount = coffeeList.sumOf { it.amount ?: 0.0 } + monthlyCoffee.sumOf { it.amount },
+                    todayTotalAmount = todayAmount,
+                    monthTotalAmount = monthAmount,
+                    totalEntries = rubberList.size + pepperList.size + coffeeList.size + monthlyList.size
                 )
             }
                 .catch { e ->

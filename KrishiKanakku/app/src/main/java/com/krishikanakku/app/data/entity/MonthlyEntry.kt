@@ -8,6 +8,8 @@ data class MonthlyEntry(
     @PrimaryKey(autoGenerate = true)
     val id: Long = 0,
     val monthYear: String, // e.g. "2026-12"
+    val date: Long = System.currentTimeMillis(), // Date & Time timestamp
+    val cropType: String = "RUBBER", // RUBBER, PEPPER, or COFFEE
     val estateName: String,
     val amount: Double = 0.0,
     val notes: String = "",

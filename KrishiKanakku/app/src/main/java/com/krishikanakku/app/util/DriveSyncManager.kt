@@ -146,6 +146,8 @@ object DriveSyncManager {
                                 repository.insertMonthly(
                                     MonthlyEntry(
                                         monthYear = o.optString("monthYear"),
+                                        date = o.optLong("date", o.optLong("createdAt", System.currentTimeMillis())),
+                                        cropType = o.optString("cropType", "RUBBER"),
                                         estateName = o.optString("estateName"),
                                         amount = o.optDouble("amount", 0.0),
                                         notes = o.optString("notes"),
@@ -228,6 +230,8 @@ object DriveSyncManager {
                     allMonthly.forEach { e ->
                         put(JSONObject().apply {
                             put("monthYear", e.monthYear)
+                            put("date", e.date)
+                            put("cropType", e.cropType)
                             put("estateName", e.estateName)
                             put("amount", e.amount)
                             put("notes", e.notes)

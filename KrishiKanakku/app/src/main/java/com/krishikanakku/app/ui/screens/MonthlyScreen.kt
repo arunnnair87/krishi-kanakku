@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,8 +44,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.krishikanakku.app.data.entity.MonthlyEntry
+import com.krishikanakku.app.data.model.CropType
 import com.krishikanakku.app.ui.components.AttachmentPickerRow
 import com.krishikanakku.app.ui.components.AttachmentViewerDialog
+import com.krishikanakku.app.ui.components.CropIconBadge
+import com.krishikanakku.app.ui.components.DatePickerField
 import com.krishikanakku.app.ui.components.DeleteConfirmationDialog
 import com.krishikanakku.app.ui.components.EmptyRecordsState
 import com.krishikanakku.app.ui.components.LoadingState
@@ -78,7 +82,7 @@ fun MonthlyScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("മാസം & തോട്ടം തുക", style = MaterialTheme.typography.titleLarge) },
+                title = { Text("തോട്ടം തുക / മാസക്കണക്ക്", style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "തിരികെ")
@@ -106,18 +110,26 @@ fun MonthlyScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = if (form.editingId != null) "മാസക്കണക്ക് തിരുത്തുക" else "പുതിയ മാസക്കണക്ക്",
+                            text = if (form.editingId != null) "രേഖ തിരുത്തുക" else "പുതിയ തോട്ടം / മാസക്കണക്ക്",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary
                         )
 
-                        OutlinedTextField(
-                            value = form.monthYear,
-                            onValueChange = viewModel::onMonthYearChange,
-                            label = { Text("മാസം (YYYY-MM ഉദാ: 2026-12)") },
-                            singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.fillMaxWidth()
+                        Text("വിള തിരഞ്ഞെടുക്കുക", style = MaterialTheme.typography.labelLarge)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CropType.entries.forEach { crop ->
+                                FilterChip(
+                                    selected = form.cropType == crop,
+                                    onClick = { viewModel.onCropTypeChange(crop) },
+                                    label = { Text(crop.labelMl) }
+                                )
+                            }
+                        }
+
+                        DatePickerField(
+                            label = "തീയതി & സമയം (${FormatUtils.formatDateTimeReceipt(form.date)})",
+                            timestamp = form.date,
+                            onDateSelected = viewModel::onDateChange
                         )
 
                         OutlinedTextField(
@@ -178,29 +190,39 @@ fun MonthlyScreen(
                 }
             }
 
+            // Per-crop totals card!
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth().padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Text("ആകെ തുക (${state.entries.size} രേഖ)", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            text = FormatUtils.formatIndianCurrency(state.totalAmount),
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        Text("വിള തിരിച്ച് ആകെ തുക", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("റബ്ബർ:")
+                            Text(FormatUtils.formatIndianCurrency(state.rubberTotal), fontWeight = FontWeight.Bold)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("കുരുമുളക്:")
+                            Text(FormatUtils.formatIndianCurrency(state.pepperTotal), fontWeight = FontWeight.Bold)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("കാപ്പി:")
+                            Text(FormatUtils.formatIndianCurrency(state.coffeeTotal), fontWeight = FontWeight.Bold)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("ആകെ (${state.entries.size} രേഖ)", fontWeight = FontWeight.Bold)
+                            Text(FormatUtils.formatIndianCurrency(state.totalAmount), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }
 
-            item { Text("സേവ് ചെയ്ത മാസക്കണക്കുകൾ", style = MaterialTheme.typography.titleLarge) }
+            item { Text("സേവ് ചെയ്ത രേഖകൾ", style = MaterialTheme.typography.titleLarge) }
 
             if (state.isLoading) {
                 item { LoadingState() }
@@ -208,6 +230,7 @@ fun MonthlyScreen(
                 item { EmptyRecordsState() }
             } else {
                 items(state.entries, key = { it.id }) { entry ->
+                    val crop = CropType.fromName(entry.cropType)
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(16.dp),
@@ -220,9 +243,13 @@ fun MonthlyScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(entry.estateName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                    Text("മാസം: ${entry.monthYear}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                                    CropIconBadge(cropType = crop, sizeDp = 40)
+                                    Spacer(Modifier.width(10.dp))
+                                    Column {
+                                        Text("${crop.labelMl} • ${entry.estateName}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                        Text(FormatUtils.formatDateTimeMalayalam(entry.date), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
                                 }
                                 RecordActionRow(
                                     onEdit = { viewModel.startEditing(entry) },

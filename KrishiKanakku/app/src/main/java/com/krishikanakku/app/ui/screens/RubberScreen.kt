@@ -114,8 +114,8 @@ fun RubberScreen(
         ) {
             item {
                 RubberReceiptSlipCard(
-                    customerName = form.customerName.ifBlank { "Customer Name" },
-                    dateText = FormatUtils.formatDateReceipt(form.date),
+                    customerName = form.customerName.ifBlank { "റബ്ബർ രസീത്" },
+                    dateText = FormatUtils.formatDateTimeReceipt(form.date),
                     grossWeight = FormatUtils.parseDoubleOrNull(form.grossWeight),
                     tareWeight = FormatUtils.parseDoubleOrNull(form.tareWeight),
                     latexWeight = form.latexWeight,
@@ -146,14 +146,14 @@ fun RubberScreen(
                         OutlinedTextField(
                             value = form.customerName,
                             onValueChange = viewModel::onCustomerNameChange,
-                            label = { Text("പേര് / കസ്റ്റമർ പേര്") },
+                            label = { Text("തോട്ടം / ബ്ലോക്ക് പേര്") },
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
 
                         DatePickerField(
-                            label = "തീയതി (${FormatUtils.formatDateReceipt(form.date)})",
+                            label = "തീയതി & സമയം (${FormatUtils.formatDateTimeReceipt(form.date)})",
                             timestamp = form.date,
                             onDateSelected = viewModel::onDateChange
                         )
@@ -239,7 +239,7 @@ fun RubberScreen(
                 OutlinedTextField(
                     value = state.searchQuery,
                     onValueChange = viewModel::onSearchQueryChange,
-                    label = { Text("പേര് അല്ലെങ്കിൽ കുറിപ്പ് തിരയുക…") },
+                    label = { Text("തോട്ടം അല്ലെങ്കിൽ കുറിപ്പ് തിരയുക…") },
                     leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp),

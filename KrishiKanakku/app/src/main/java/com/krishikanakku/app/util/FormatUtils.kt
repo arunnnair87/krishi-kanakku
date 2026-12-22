@@ -82,6 +82,15 @@ object FormatUtils {
         return SimpleDateFormat("dd/MM/yy", Locale.getDefault()).format(Date(timestamp))
     }
 
+    fun formatDateTimeMalayalam(timestamp: Long): String {
+        val time = SimpleDateFormat("hh:mm a", Locale.getDefault()).format(Date(timestamp))
+        return "${formatDateMalayalam(timestamp)}, $time"
+    }
+
+    fun formatDateTimeReceipt(timestamp: Long): String {
+        return SimpleDateFormat("dd/MM/yy hh:mm a", Locale.getDefault()).format(Date(timestamp))
+    }
+
     fun startOfDay(timestamp: Long): Long {
         return Calendar.getInstance().apply {
             timeInMillis = timestamp

@@ -213,10 +213,7 @@ class RubberViewModel(
         val drc = FormatUtils.parseDoubleOrNull(form.drcPercent) ?: 0.0
         val rate = FormatUtils.parseDoubleOrNull(form.rate)
 
-        if (form.customerName.isBlank()) {
-            setError("ദയവായി പേര് / കസ്റ്റമർ പേര് നൽകുക.")
-            return
-        }
+        // Plot/Estate name is optional
         if (form.date <= 0L) {
             setError("ദയവായി ശരിയായ തീയതി തിരഞ്ഞെടുക്കുക.")
             return

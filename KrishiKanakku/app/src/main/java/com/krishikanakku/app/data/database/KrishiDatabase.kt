@@ -15,7 +15,7 @@ import com.krishikanakku.app.data.entity.RubberEntry
 
 @Database(
     entities = [RubberEntry::class, PepperEntry::class, CoffeeEntry::class, MonthlyEntry::class],
-    version = 4,
+    version = 5,
     exportSchema = false
 )
 abstract class KrishiDatabase : RoomDatabase() {

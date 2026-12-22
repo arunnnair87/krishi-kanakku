@@ -3,6 +3,7 @@ package com.krishikanakku.app.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.krishikanakku.app.data.entity.MonthlyEntry
+import com.krishikanakku.app.data.model.CropType
 import com.krishikanakku.app.data.repository.KrishiRepository
 import com.krishikanakku.app.util.FormatUtils
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,7 +19,9 @@ import java.util.Locale
 data class MonthlyFormState(
     val editingId: Long? = null,
     val editingCreatedAt: Long? = null,
+    val date: Long = System.currentTimeMillis(), // Date & Time
     val monthYear: String = SimpleDateFormat("yyyy-MM", Locale.US).format(Date()),
+    val cropType: CropType = CropType.RUBBER,
     val estateName: String = "",
     val amount: String = "",
     val notes: String = "",
@@ -32,6 +35,9 @@ data class MonthlyUiState(
     val loadError: String? = null,
     val form: MonthlyFormState = MonthlyFormState(),
     val entries: List<MonthlyEntry> = emptyList(),
+    val rubberTotal: Double = 0.0,
+    val pepperTotal: Double = 0.0,
+    val coffeeTotal: Double = 0.0,
     val totalAmount: Double = 0.0
 )
 
@@ -54,6 +60,9 @@ class MonthlyViewModel(private val repository: KrishiRepository) : ViewModel() {
                             isLoading = false,
                             loadError = null,
                             entries = list,
+                            rubberTotal = list.filter { e -> CropType.fromName(e.cropType) == CropType.RUBBER }.sumOf { e -> e.amount },
+                            pepperTotal = list.filter { e -> CropType.fromName(e.cropType) == CropType.PEPPER }.sumOf { e -> e.amount },
+                            coffeeTotal = list.filter { e -> CropType.fromName(e.cropType) == CropType.COFFEE }.sumOf { e -> e.amount },
                             totalAmount = list.sumOf { e -> e.amount }
                         )
                     }
@@ -61,11 +70,30 @@ class MonthlyViewModel(private val repository: KrishiRepository) : ViewModel() {
         }
     }
 
-    fun onMonthYearChange(v: String) = _uiState.update { it.copy(form = it.form.copy(monthYear = v, errorMessage = null, successMessage = null)) }
-    fun onEstateNameChange(v: String) = _uiState.update { it.copy(form = it.form.copy(estateName = v, errorMessage = null, successMessage = null)) }
-    fun onAmountChange(v: String) = _uiState.update { it.copy(form = it.form.copy(amount = FormatUtils.sanitizeDecimalInput(v), errorMessage = null, successMessage = null)) }
-    fun onNotesChange(v: String) = _uiState.update { it.copy(form = it.form.copy(notes = v)) }
-    fun onAttachmentChange(path: String?) = _uiState.update { it.copy(form = it.form.copy(attachmentPath = path)) }
+    fun onDateChange(dateMillis: Long) = _uiState.update {
+        val monthStr = SimpleDateFormat("yyyy-MM", Locale.US).format(Date(dateMillis))
+        it.copy(form = it.form.copy(date = dateMillis, monthYear = monthStr, errorMessage = null, successMessage = null))
+    }
+
+    fun onCropTypeChange(crop: CropType) = _uiState.update {
+        it.copy(form = it.form.copy(cropType = crop, errorMessage = null, successMessage = null))
+    }
+
+    fun onEstateNameChange(v: String) = _uiState.update {
+        it.copy(form = it.form.copy(estateName = v, errorMessage = null, successMessage = null))
+    }
+
+    fun onAmountChange(v: String) = _uiState.update {
+        it.copy(form = it.form.copy(amount = FormatUtils.sanitizeDecimalInput(v), errorMessage = null, successMessage = null))
+    }
+
+    fun onNotesChange(v: String) = _uiState.update {
+        it.copy(form = it.form.copy(notes = v))
+    }
+
+    fun onAttachmentChange(path: String?) = _uiState.update {
+        it.copy(form = it.form.copy(attachmentPath = path))
+    }
 
     fun startEditing(entry: MonthlyEntry) {
         _uiState.update {
@@ -73,7 +101,9 @@ class MonthlyViewModel(private val repository: KrishiRepository) : ViewModel() {
                 form = MonthlyFormState(
                     editingId = entry.id,
                     editingCreatedAt = entry.createdAt,
+                    date = entry.date,
                     monthYear = entry.monthYear,
+                    cropType = CropType.fromName(entry.cropType),
                     estateName = entry.estateName,
                     amount = FormatUtils.formatCleanNumber(entry.amount, 2).replace(",", ""),
                     notes = entry.notes,
@@ -89,10 +119,6 @@ class MonthlyViewModel(private val repository: KrishiRepository) : ViewModel() {
         val form = _uiState.value.form
         val amount = FormatUtils.parseDoubleOrNull(form.amount) ?: 0.0
 
-        if (form.monthYear.isBlank()) {
-            _uiState.update { it.copy(form = it.form.copy(errorMessage = "ദയവായി മാസം തിരഞ്ഞെടുക്കുക.")) }
-            return
-        }
         if (form.estateName.isBlank()) {
             _uiState.update { it.copy(form = it.form.copy(errorMessage = "ദയവായി തോട്ടത്തിന്റെ പേര് നൽകുക.")) }
             return
@@ -105,7 +131,9 @@ class MonthlyViewModel(private val repository: KrishiRepository) : ViewModel() {
         val now = System.currentTimeMillis()
         val entry = MonthlyEntry(
             id = form.editingId ?: 0L,
-            monthYear = form.monthYear.trim(),
+            monthYear = form.monthYear,
+            date = form.date,
+            cropType = form.cropType.name,
             estateName = form.estateName.trim(),
             amount = amount,
             notes = form.notes.trim(),
@@ -121,7 +149,8 @@ class MonthlyViewModel(private val repository: KrishiRepository) : ViewModel() {
                 _uiState.update {
                     it.copy(
                         form = MonthlyFormState(
-                            successMessage = if (form.editingId != null) "മാസക്കണക്ക് അപ്ഡേറ്റ് ചെയ്തു" else "മാസക്കണക്ക് സേവ് ചെയ്തു"
+                            cropType = form.cropType,
+                            successMessage = if (form.editingId != null) "രേഖ അപ്ഡേറ്റ് ചെയ്തു" else "${form.cropType.labelMl} തുക സേവ് ചെയ്തു"
                         )
                     )
                 }
