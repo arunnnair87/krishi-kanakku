@@ -2,7 +2,6 @@ package com.krishikanakku.app.ui.screens
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -24,7 +23,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -42,13 +40,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.krishikanakku.app.data.entity.RubberEntry
 import com.krishikanakku.app.ui.components.AttachmentPickerRow
 import com.krishikanakku.app.ui.components.AttachmentViewerDialog
@@ -63,12 +57,6 @@ import com.krishikanakku.app.ui.components.TotalsSummaryBanner
 import com.krishikanakku.app.util.AttachmentUtils
 import com.krishikanakku.app.util.FormatUtils
 import com.krishikanakku.app.viewmodel.RubberViewModel
-
-private val ReceiptPaperBg = Color(0xFFF7F6F2)
-private val ReceiptPaperBorder = Color(0xFFD9D4C5)
-private val ReceiptInkBlue = Color(0xFF1A237E)
-private val ReceiptInkMuted = Color(0xFF283593)
-private val HandwritingFont = FontFamily.Cursive
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,7 +84,7 @@ fun RubberScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("റബ്ബർ ലാറ്റക്സ് രസീത്", style = MaterialTheme.typography.titleLarge) },
+                title = { Text("റബ്ബർ കണക്ക്", style = MaterialTheme.typography.titleLarge) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "തിരികെ")
@@ -110,22 +98,8 @@ fun RubberScreen(
                 .fillMaxSize()
                 .padding(padding)
                 .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            item {
-                RubberReceiptSlipCard(
-                    customerName = form.customerName.ifBlank { "റബ്ബർ രസീത്" },
-                    dateText = FormatUtils.formatDateTimeReceipt(form.date),
-                    grossWeight = FormatUtils.parseDoubleOrNull(form.grossWeight),
-                    tareWeight = FormatUtils.parseDoubleOrNull(form.tareWeight),
-                    latexWeight = form.latexWeight,
-                    drcPercent = FormatUtils.parseDoubleOrNull(form.drcPercent),
-                    dryWeight = form.dryWeight,
-                    rate = FormatUtils.parseDoubleOrNull(form.rate),
-                    totalAmount = form.totalAmount
-                )
-            }
-
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -138,9 +112,15 @@ fun RubberScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text(
-                            text = if (form.editingId != null) "രസീത് തിരുത്തുക" else "വിവരങ്ങൾ നൽകുക",
+                            text = if (form.editingId != null) "റബ്ബർ രേഖ തിരുത്തുക" else "പുതിയ റബ്ബർ എൻട്രി",
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.primary
+                        )
+
+                        DatePickerField(
+                            label = "തീയതി & സമയം (${FormatUtils.formatDateTimeReceipt(form.date)})",
+                            timestamp = form.date,
+                            onDateSelected = viewModel::onDateChange
                         )
 
                         OutlinedTextField(
@@ -150,12 +130,6 @@ fun RubberScreen(
                             singleLine = true,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
-                        )
-
-                        DatePickerField(
-                            label = "തീയതി & സമയം (${FormatUtils.formatDateTimeReceipt(form.date)})",
-                            timestamp = form.date,
-                            onDateSelected = viewModel::onDateChange
                         )
 
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -188,11 +162,53 @@ fun RubberScreen(
                             )
                         }
 
+                        // Simple inline calculated summary (no paper receipt card at top)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("ലാറ്റക്സ് തൂക്കം:", style = MaterialTheme.typography.bodyMedium)
+                                    Text("${FormatUtils.formatCleanNumber(form.latexWeight)} kg", fontWeight = FontWeight.SemiBold)
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Text("ഡ്രൈ റബ്ബർ തൂക്കം:", style = MaterialTheme.typography.bodyMedium)
+                                    Text("${FormatUtils.formatCleanNumber(form.dryWeight, 1)} kg", fontWeight = FontWeight.SemiBold)
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("മൊത്തം തുക:", style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        text = FormatUtils.formatIndianCurrencyClean(form.totalAmount),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
+                            }
+                        }
+
                         OutlinedTextField(
                             value = form.notes,
                             onValueChange = viewModel::onNotesChange,
-                            label = { Text("കുറിപ്പ് (നിർബന്ധമില്ല)") },
-                            minLines = 1,
+                            label = { Text("കുറിപ്പ്") },
+                            minLines = 2,
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -204,11 +220,11 @@ fun RubberScreen(
                             onView = { viewingFilePath = it }
                         )
 
-                        form.errorMessage?.let {
-                            Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+                        form.errorMessage?.let { msg ->
+                            Text(msg, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
                         }
-                        form.successMessage?.let {
-                            Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                        form.successMessage?.let { msg ->
+                            Text(msg, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                         }
 
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -234,7 +250,7 @@ fun RubberScreen(
             item { TotalsSummaryBanner(totals = state.totals) }
 
             item {
-                Text("സേവ് ചെയ്ത രസീതുകൾ", style = MaterialTheme.typography.titleLarge)
+                Text("സേവ് ചെയ്ത രേഖകൾ", style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.height(6.dp))
                 OutlinedTextField(
                     value = state.searchQuery,
@@ -256,37 +272,56 @@ fun RubberScreen(
                 item { EmptyRecordsState() }
             } else {
                 items(state.filteredEntries, key = { it.id }) { entry ->
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        RubberReceiptSlipCard(
-                            customerName = entry.plotName.ifBlank { "—" },
-                            dateText = FormatUtils.formatDateReceipt(entry.date),
-                            grossWeight = entry.grossWeight,
-                            tareWeight = entry.tareWeight,
-                            latexWeight = entry.latexVolume,
-                            drcPercent = entry.drcPercent,
-                            dryWeight = entry.dryRubberWeight,
-                            rate = entry.rate,
-                            totalAmount = entry.amount ?: 0.0,
-                            notes = entry.notes
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                    ) {
+                        Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(FormatUtils.formatDateTimeMalayalam(entry.date), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    if (entry.plotName.isNotBlank()) {
+                                        Text(entry.plotName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                RecordActionRow(
+                                    onEdit = { viewModel.startEditing(entry) },
+                                    onDelete = { entryToDelete = entry }
+                                )
+                            }
+                            Text(
+                                text = "ഗ്രോസ്: ${FormatUtils.formatCleanNumber(entry.grossWeight)} kg | ടയർ: ${FormatUtils.formatCleanNumber(entry.tareWeight)} kg | ലാറ്റക്സ്: ${FormatUtils.formatCleanNumber(entry.latexVolume)} kg",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = "DRC: ${FormatUtils.formatCleanNumber(entry.drcPercent)}% | ഡ്രൈ റബ്ബർ: ${FormatUtils.formatCleanNumber(entry.dryRubberWeight, 1)} kg",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            entry.amount?.let { amt ->
+                                Text(
+                                    text = "മൊത്തം തുക: ${FormatUtils.formatIndianCurrencyClean(amt)}",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                            if (entry.notes.isNotBlank()) {
+                                Text(entry.notes, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                             if (!entry.attachmentPath.isNullOrBlank()) {
                                 TextButton(onClick = { viewingFilePath = entry.attachmentPath }) {
                                     Icon(Icons.Rounded.Visibility, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text("ഫയൽ കാണുക")
                                 }
-                            } else {
-                                Spacer(Modifier.width(1.dp))
                             }
-                            RecordActionRow(
-                                onEdit = { viewModel.startEditing(entry) },
-                                onDelete = { entryToDelete = entry }
-                            )
                         }
                     }
                 }
@@ -308,101 +343,5 @@ fun RubberScreen(
 
     viewingFilePath?.let { path ->
         AttachmentViewerDialog(filePath = path, onDismiss = { viewingFilePath = null })
-    }
-}
-
-@Composable
-fun RubberReceiptSlipCard(
-    customerName: String,
-    dateText: String,
-    grossWeight: Double?,
-    tareWeight: Double?,
-    latexWeight: Double,
-    drcPercent: Double?,
-    dryWeight: Double,
-    rate: Double?,
-    totalAmount: Double,
-    notes: String = ""
-) {
-    val grossStr = grossWeight?.let { FormatUtils.formatCleanNumber(it) } ?: "0"
-    val tareStr = tareWeight?.let { FormatUtils.formatCleanNumber(it) } ?: "0"
-    val latexStr = FormatUtils.formatCleanNumber(latexWeight)
-    val drcStr = drcPercent?.let { FormatUtils.formatCleanNumber(it) } ?: "0"
-    val dryStr = FormatUtils.formatCleanNumber(dryWeight, maxDecimals = 1)
-    val rateStr = rate?.let { FormatUtils.formatCleanNumber(it, maxDecimals = 2) } ?: "0"
-    val totalStr = FormatUtils.formatIndianCurrencyClean(totalAmount)
-
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(10.dp),
-        colors = CardDefaults.cardColors(containerColor = ReceiptPaperBg),
-        border = BorderStroke(1.dp, ReceiptPaperBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = customerName,
-                    fontFamily = HandwritingFont,
-                    fontSize = 23.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ReceiptInkBlue,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = dateText,
-                    fontFamily = HandwritingFont,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = ReceiptInkBlue
-                )
-            }
-
-            HorizontalDivider(color = ReceiptInkBlue.copy(alpha = 0.25f), thickness = 1.dp)
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(0.9f), horizontalAlignment = Alignment.End) {
-                    Text("$grossStr -", fontFamily = HandwritingFont, fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = ReceiptInkBlue)
-                    Text(tareStr, fontFamily = HandwritingFont, fontSize = 23.sp, fontWeight = FontWeight.SemiBold, color = ReceiptInkBlue, modifier = Modifier.padding(end = 10.dp))
-                    Text("──────────", fontFamily = FontFamily.Monospace, fontSize = 14.sp, color = ReceiptInkBlue)
-                    Text(latexStr, fontFamily = HandwritingFont, fontSize = 25.sp, fontWeight = FontWeight.Bold, color = ReceiptInkBlue, modifier = Modifier.padding(end = 10.dp))
-                }
-                Spacer(Modifier.padding(horizontal = 12.dp))
-                Column(modifier = Modifier.weight(1.3f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Latex wt - $latexStr kg", fontFamily = HandwritingFont, fontSize = 20.sp, color = ReceiptInkMuted)
-                    Text("DRC - $drcStr%", fontFamily = HandwritingFont, fontSize = 20.sp, color = ReceiptInkMuted)
-                    Text("Dry wt - $dryStr kg", fontFamily = HandwritingFont, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = ReceiptInkBlue)
-                }
-            }
-
-            HorizontalDivider(color = ReceiptInkBlue.copy(alpha = 0.25f), thickness = 1.dp)
-
-            Text(
-                text = "Rs $rateStr/- × $dryStr = $totalStr",
-                fontFamily = HandwritingFont,
-                fontSize = 22.sp,
-                fontWeight = FontWeight.Bold,
-                color = ReceiptInkBlue,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            if (notes.isNotBlank()) {
-                Text("Note: $notes", fontFamily = HandwritingFont, fontSize = 16.sp, color = ReceiptInkMuted.copy(alpha = 0.85f))
-            }
-        }
     }
 }
